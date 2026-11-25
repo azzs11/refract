@@ -1,30 +1,18 @@
 <!-- Input column (spec: Bench → Layout): source flavour, regex editor, operation, flags, test
-     strings, engine chips. UI0: the controls hold local state; results are the fixed example. -->
+     strings, engine chips. Every change is a store action; nothing here computes a verdict. -->
 <script lang="ts">
-  import { ENGINES, SHIPPED, engineVars, type EngineId } from "$lib/engines";
+  import { ENGINES, SHIPPED, engineVars } from "$lib/engines";
+  import { baselineOf, encodeEscapes, decodeEscapes, type Action } from "$lib/state/actions";
+  import { FLAGS, LIMITS, type BenchState } from "$lib/state/schema";
   import type { Flavour, Operation } from "$lib/types";
   import EngineShape from "./EngineShape.svelte";
   import InvisibleText from "./InvisibleText.svelte";
 
   let {
-    flavour = $bindable(),
-    regex = $bindable(),
-    operation = $bindable(),
-    tests,
-    enabled,
-    baseline,
-    ontoggle,
+    bench,
+    dispatch,
     regexInput = $bindable(),
-  }: {
-    flavour: Flavour;
-    regex: string;
-    operation: Operation;
-    tests: string[];
-    enabled: EngineId[];
-    baseline: EngineId;
-    ontoggle: (id: EngineId) => void;
-    regexInput?: HTMLTextAreaElement;
-  } = $props();
+  }: { bench: BenchState; dispatch: (a: Action) => void; regexInput?: HTMLTextAreaElement } = $props();
 
   const FLAVOURS: { id: Flavour; label: string }[] = [
     { id: "js", label: "JavaScript" },
@@ -37,58 +25,91 @@
     { id: "search", label: "Search" },
     { id: "start", label: "Match at start" },
   ];
-  const rows = $derived(Math.max(3, regex.split("\n").length));
+  const FLAG_NAMES: Record<string, string> = {
+    i: "ignore case", m: "multiline", s: "dot matches newline", x: "verbose", u: "Unicode",
+    v: "Unicode sets", y: "sticky", a: "ASCII", U: "ungreedy", d: "Unix lines",
+  };
+  const rows = $derived(Math.max(3, bench.regex.split("\n").length));
+  const base = $derived(baselineOf(bench));
+  const ESCAPE_HINT = "\\n, \\t, \\u{…} for invisibles";
+  let importText = $state("");
+  let importOpen = $state(false);
 </script>
 
 <section class="inputs" aria-label="Regex and test strings">
   <label class="field">
     <span class="label">Written for</span>
-    <select bind:value={flavour}>
+    <select value={bench.flavour} onchange={(e) => dispatch({ type: "flavour", value: e.currentTarget.value as Flavour })}>
       {#each FLAVOURS as f (f.id)}<option value={f.id}>{f.label}</option>{/each}
     </select>
   </label>
 
   <label class="field">
     <span class="label">Regex <kbd>/</kbd></span>
-    <textarea class="code editor" bind:this={regexInput} bind:value={regex} {rows} spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+    <textarea class="code editor" bind:this={regexInput} value={bench.regex} oninput={(e) => dispatch({ type: "regex", value: e.currentTarget.value })} {rows} spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
   </label>
 
   <fieldset class="field">
     <legend class="label">Operation</legend>
     <div class="segmented">
       {#each OPS as o (o.id)}
-        <label class:on={operation === o.id}><input type="radio" name="operation" value={o.id} bind:group={operation} />{o.label}</label>
+        <label class:on={bench.operation === o.id}><input type="radio" name="operation" value={o.id} checked={bench.operation === o.id} onchange={() => dispatch({ type: "operation", value: o.id })} />{o.label}</label>
       {/each}
     </div>
   </fieldset>
 
   <details class="field flags">
-    <summary><span class="label">Flags</span> <span class="muted">none</span></summary>
-    <p class="muted small">Flag toggles (i, m, s, x, u) arrive with the store in UI1.</p>
+    <summary><span class="label">Flags</span> <span class="muted">{bench.flags === "" ? "none" : bench.flags}</span></summary>
+    <div class="flag-list">
+      {#each FLAGS[bench.flavour] as f (f)}
+        <label class="flag"><input type="checkbox" checked={bench.flags.includes(f)} onchange={(e) => dispatch({ type: "flag", letter: f, on: e.currentTarget.checked })} /><code>{f}</code> {FLAG_NAMES[f] ?? ""}</label>
+      {/each}
+    </div>
   </details>
 
   <div class="field">
-    <div class="label-row"><span class="label">Test strings</span>
-      <span class="tools"><button type="button" class="mini" aria-disabled="true" title="Arrives in UI1">Add</button><button type="button" class="mini" aria-disabled="true" title="Arrives in UI1">Import</button></span>
+    <div class="label-row">
+      <span class="label" id="tests-label">Test strings <span class="muted">({ESCAPE_HINT})</span></span>
+      <span class="tools">
+        <button type="button" class="mini" disabled={bench.tests.length >= LIMITS.tests} onclick={() => dispatch({ type: "addTest" })}>Add</button>
+        <button type="button" class="mini" aria-expanded={importOpen} onclick={() => (importOpen = !importOpen)}>Import</button>
+      </span>
     </div>
-    <ol class="tests">
-      {#each tests as t, i (i)}
-        <li><span class="index">{i + 1}</span><span class="test"><InvisibleText text={t} /></span></li>
+    {#if importOpen}
+      <div class="import">
+        <label class="visually-hidden" for="import-text">One test string per line</label>
+        <textarea id="import-text" class="code editor" rows="3" placeholder="One test string per line" bind:value={importText}></textarea>
+        <button type="button" class="mini" onclick={() => { dispatch({ type: "importTests", text: importText }); importText = ""; importOpen = false; }}>Add these lines</button>
+      </div>
+    {/if}
+    <ol class="tests" aria-labelledby="tests-label">
+      {#each bench.tests as t, i (i)}
+        <li>
+          <span class="index">{i + 1}</span>
+          <span class="test">
+            <input class="code" aria-label={`Test string ${i + 1}`} value={encodeEscapes(t)} oninput={(e) => dispatch({ type: "editTest", index: i, value: decodeEscapes(e.currentTarget.value) })} spellcheck="false" autocomplete="off" />
+            <span class="drawn" aria-hidden="true"><InvisibleText text={t} /></span>
+          </span>
+          <button type="button" class="remove" aria-label={`Remove test string ${i + 1}`} onclick={() => dispatch({ type: "removeTest", index: i })}>×</button>
+        </li>
       {/each}
     </ol>
   </div>
 
   <fieldset class="field">
-    <legend class="label">Engines <span class="muted">(keys 1–4)</span></legend>
+    <legend class="label">Engines <span class="muted">(keys 1–4; ★ marks the baseline)</span></legend>
     <ul class="engines">
       {#each SHIPPED as e (e.id)}
-        <li>
-          <button type="button" class="engine" style={engineVars(e)} aria-pressed={enabled.includes(e.id)} onclick={() => ontoggle(e.id)}>
+        {@const on = bench.engines.includes(e.id)}
+        <li class="engine-item" style={engineVars(e)}>
+          <button type="button" class="engine" aria-pressed={on} onclick={() => dispatch({ type: "toggleEngine", engine: e.id })}>
             <EngineShape engine={e} />
             <span>{e.name}</span>
-            {#if baseline === e.id}<span aria-label="baseline" title="Baseline">★</span>{/if}
             <kbd>{e.key}</kbd>
           </button>
+          {#if on}
+            <button type="button" class="star" aria-pressed={base === e.id} aria-label={base === e.id ? `${e.name} is the baseline` : `Make ${e.name} the baseline`} onclick={() => dispatch({ type: "baseline", engine: e.id })}>{base === e.id ? "★" : "☆"}</button>
+          {/if}
         </li>
       {/each}
       {#each ENGINES.filter((e) => e.ships !== "v0.5") as e (e.id)}
@@ -102,7 +123,7 @@
   .inputs { display: grid; gap: var(--s-4); align-content: start; padding: var(--s-4); background: var(--surface); border: var(--line) solid var(--hairline); border-radius: var(--radius); }
   .field { display: grid; gap: var(--s-1); margin: 0; padding: 0; border: 0; min-width: 0; }
   .label { font-size: var(--text-12); font-weight: 500; color: var(--ink-muted); }
-  .label-row { display: flex; align-items: center; justify-content: space-between; }
+  .label-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
   .muted { color: var(--ink-muted); font-weight: 400; }
   .small { font-size: var(--text-12); margin: 0; }
   select, .editor { width: 100%; border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--paper); }
@@ -114,17 +135,28 @@
   .segmented label.on { background: var(--ink); color: var(--surface); font-weight: 600; }
   .segmented input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
   .segmented label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
-  .flags summary { cursor: pointer; list-style: none; min-height: 28px; display: flex; gap: var(--s-2); align-items: center; }
+  .flags summary { cursor: pointer; list-style: none; min-height: var(--target); display: flex; gap: var(--s-2); align-items: center; }
+  .flag-list { display: grid; gap: var(--s-1); padding: var(--s-2) 0; }
+  .flag { display: flex; align-items: center; gap: var(--s-2); min-height: 32px; font-size: var(--text-12); }
+  .flag input { width: 18px; height: 18px; }
   .tests { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
-  .tests li { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-2); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--paper); }
+  .tests li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-1) var(--s-1) var(--s-2); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--paper); }
+  .test { display: grid; min-width: 0; }
+  .test input { width: 100%; min-height: 32px; border: 0; background: transparent; font-size: var(--text-14); padding: 0; }
+  .drawn { font-size: var(--text-12); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; }
   .index { font-size: var(--text-12); color: var(--ink-muted); width: 1.5em; }
+  .remove { width: var(--target); height: var(--target); border: 0; background: none; color: var(--ink-muted); font-size: var(--text-20); cursor: pointer; border-radius: var(--radius); }
   .tools { display: flex; gap: var(--s-1); }
-  .mini { min-height: var(--target); padding: 0 var(--s-3); font-size: var(--text-12); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--surface); color: var(--ink-muted); }
+  .mini { min-height: var(--target); padding: 0 var(--s-3); font-size: var(--text-12); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+  .mini:disabled { color: var(--ink-muted); cursor: default; }
+  .import { display: grid; gap: var(--s-2); }
   .engines { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .engine-item { display: inline-flex; align-items: center; }
   .engine { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--target); padding: 0 var(--s-3); border: var(--line) solid var(--hairline); border-radius: var(--radius-pill); background: var(--surface); color: var(--eng-ink); font-weight: 500; cursor: pointer; }
   .engine[aria-pressed="true"] { border-color: var(--eng-ink); }
   .engine[aria-pressed="false"] { color: var(--ink-muted); text-decoration: line-through; }
   .engine kbd { font-size: 11px; color: var(--ink-muted); border: var(--line) solid var(--hairline); border-radius: 3px; padding: 0 3px; }
+  .star { width: var(--target); height: var(--target); border: 0; background: none; color: var(--ink); font-size: var(--text-16); cursor: pointer; border-radius: var(--radius-pill); }
   .engine.later { cursor: default; color: var(--ink-muted); border-style: dashed; }
   kbd { font-size: 11px; }
 </style>

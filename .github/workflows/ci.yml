@@ -73,6 +73,7 @@ jobs:
           npm ci
           npm run wasm
           npm run check
+          npm run test:unit
           npm run build
           npx playwright install --with-deps chromium
           PW_CHANNEL=chromium npx playwright test

@@ -66,3 +66,39 @@ export interface BenchView {
   summary: string;
   witness: Witness | null;
 }
+
+// ---------------------------------------------------------------- analysis results (L1/L2)
+
+/** One engine's outcome on one test string. */
+export interface TestOutcome {
+  matched: boolean;
+  span?: [number, number];
+  /** The engine's own output, e.g. `<re.Match object; span=(0, 3), match='123'>`. */
+  raw?: string;
+}
+
+/** What the worker and the oracles report per engine (UI2 produces these; UI1 fakes them). */
+export type EngineResult =
+  | { engine: EngineId; status: "pending" }
+  /** No analysis yet for this input (UI1: only the curated example is known). */
+  | { engine: EngineId; status: "unavailable"; note: string }
+  | { engine: EngineId; status: "done"; tests: TestOutcome[]; evidence: Evidence }
+  /** Analysis ran, no real-engine output. */
+  | { engine: EngineId; status: "unconfirmed"; tests: TestOutcome[]; evidence: Evidence }
+  /** The engine rejects the pattern: a disagreement on every input. */
+  | { engine: EngineId; status: "error"; reason: string }
+  | { engine: EngineId; status: "slow"; ms: number; budgetMs: number };
+
+/** The construct behind a difference, named by the core. */
+export interface Explanation {
+  /** The test string it is about. */
+  test: number;
+  title: string;
+  why: string;
+  specHref: string;
+}
+
+export interface Analysis {
+  results: EngineResult[];
+  explanations: Explanation[];
+}

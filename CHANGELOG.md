@@ -5,6 +5,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — web app UI1 (state and selectors)
+- One store (`src/lib/state`): the URL hash is the source of truth (`#s=1.<base64url(deflate)>`,
+  fields equal to the default left out, the default state is a clean URL). Bad or newer links are
+  explained and fall back to the default example; decoding never throws.
+- Pure actions (`reduce`) and selectors (`lanes`, `summary`, `disagreeCount`, `witness`,
+  `spectrum`): lane states, the summary sentence (rejections count as disagreements), the witness
+  for the bend you select, spans for the Spectrum strip. 22 Vitest tests.
+- The Bench is driven by them: editable test strings (escapes `\n \t \u{…}` with glyphs drawn),
+  Add / Import / Remove, flags per flavour, engine toggles, the baseline star. Results are fake
+  but true: only the example `^\d+$`, whose answers for every operation were checked on the real
+  engines; anything else says analysis arrives in UI2.
+- CI runs the unit tests.
+
 ### Changed — web app UI0 (design spec, static mock)
 - `web/` is now SvelteKit (adapter-static, output `dist/`) with `tokens.css`, self-hosted Inter /
   Newsreader / JetBrains Mono, per-engine colour + pattern + shape (`engines.ts`), light theme.

@@ -26,7 +26,8 @@ test("the default example: Python and Java match, JavaScript and Go do not", asy
   await expect(lane(page, "Go (RE2)")).toContainText("Recorded on Go 1.27.4");
   await expect(page.locator("textarea")).toHaveValue("^\\d+$");
   await expect(page.getByLabel("Search")).toBeChecked();
-  await expect(page.locator(".tests").getByRole("img", { name: "newline" })).toBeVisible();
+  await expect(page.locator(".tests .glyph", { hasText: "↵" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Test string 1", exact: true })).toHaveValue("123\\n");
 });
 
 test("the witness drawer opens from a bend, a badge or w, and closes with Esc", async ({ page }) => {
