@@ -70,6 +70,9 @@ struct Parser<'a> {
     /// `v` flag: Unicode sets (implies Unicode mode).
     vmode: bool,
     flags: Flags,
+    /// V8's second copy of `i`: set when a group opens, not restored when it closes. `\w`, `\W`
+    /// and classes read it under `u`/`v`, so `(?i:a)\w` matches U+212A after the `a`.
+    stale_i: bool,
     group_count: u32,
     names: Vec<String>,
     captures: Vec<Option<String>>,
@@ -120,6 +123,7 @@ pub fn parse(pattern: &str) -> Result<Regex> {
         unicode: unicode || v,
         vmode: v,
         flags,
+        stale_i: flags.i,
         group_count,
         names,
         captures: Vec::new(),
@@ -441,10 +445,16 @@ impl<'a> Parser<'a> {
                     return Err(Error::syntax(self.here(), "Lone quantifier brackets"));
                 }
                 '\\' => {
+                    let v_property =
+                        self.vmode && (self.rest_starts("\\p") || self.rest_starts("\\P"));
                     let esc = self.escape(false)?;
                     let span = self.span_from(at);
                     let item = match esc {
                         Esc::Char(v) => (self.char_node(v, span), Last::Atom),
+                        // Already case-closed when parsed.
+                        Esc::Set(s) if v_property => {
+                            (Node::new(NodeKind::Class(s), span), Last::Atom)
+                        }
                         // Under `i` the character-set matcher compares canonicalised chars,
                         // so a class escape behaves as its case closure.
                         Esc::Set(s) => (Node::new(NodeKind::Class(self.fold(s)), span), Last::Atom),
@@ -567,7 +577,16 @@ impl<'a> Parser<'a> {
     }
 
     fn fold(&self, set: CharSet) -> CharSet {
-        match (self.flags.i, self.unicode) {
+        self.fold_if(self.flags.i, set)
+    }
+
+    /// Case closure of a `v`-mode set: V8 reads the stale flag here.
+    fn fold_v(&self, set: CharSet) -> CharSet {
+        self.fold_if(self.stale_i, set)
+    }
+
+    fn fold_if(&self, i: bool, set: CharSet) -> CharSet {
+        match (i, self.unicode) {
             (false, _) => set,
             (true, false) => tables::fold_with(&set, t::FOLD),
             (true, true) => tables::fold_with(&set, t::FOLD_U),
@@ -575,7 +594,7 @@ impl<'a> Parser<'a> {
     }
 
     fn class_escape_set(&self, c: char) -> Option<CharSet> {
-        let word = if self.unicode && self.flags.i {
+        let word = if self.unicode && self.stale_i {
             WORD_IU.get().clone()
         } else {
             crate::unicode::posix_class("word")?
@@ -763,6 +782,8 @@ impl<'a> Parser<'a> {
                         "Invalid property name",
                     ));
                 };
+                // `v` closes the property over case before negating it; `u` closes the result.
+                let set = if self.vmode { self.fold_v(set) } else { set };
                 Ok(Esc::Set(if c == 'P' { set.complement() } else { set }))
             }
             '-' if u && in_class => ok('-'),
@@ -916,7 +937,8 @@ impl<'a> Parser<'a> {
             }
         }
         self.depth -= 1;
-        let set = self.fold(set);
+        // Under `u` V8 closes a class over case only when both copies of `i` are set.
+        let set = self.fold_if(self.flags.i && (self.stale_i || !self.unicode), set);
         Ok(if negated { self.negate(&set) } else { set })
     }
 
@@ -934,7 +956,7 @@ impl<'a> Parser<'a> {
                 _ => Node::new(NodeKind::Concat(parts), span),
             });
         }
-        let chars = Node::new(NodeKind::Class(self.fold(v.chars)), span);
+        let chars = Node::new(NodeKind::Class(v.chars), span);
         if alts.is_empty() {
             return chars;
         }
@@ -942,12 +964,29 @@ impl<'a> Parser<'a> {
         Node::new(NodeKind::Alt(alts), span)
     }
 
-    /// Canonical form of a string element under `i` (so set operations compare folded strings).
+    /// Simple case folding of a `\q{..}` character under `i`, so set operations compare folded
+    /// strings: lower case of the upper case, except Cherokee (upper) and U+FB05 (U+FB06).
+    /// Checked against V8 on every cased character.
     fn canon(&self, c: char) -> char {
-        if !self.flags.i {
+        if !self.stale_i {
             return c;
         }
-        self.fold(CharSet::single(c)).min_char().unwrap_or(c)
+        let single = |mut it: Box<dyn Iterator<Item = char>>, or: char| match (it.next(), it.next())
+        {
+            (Some(x), None) => x,
+            _ => or,
+        };
+        let upper = single(Box::new(c.to_uppercase()), c);
+        let folded = match c {
+            '\u{FB05}' => '\u{FB06}',
+            '\u{13A0}'..='\u{13FD}' | '\u{AB70}'..='\u{ABBF}' => upper,
+            _ => single(Box::new(upper.to_lowercase()), upper),
+        };
+        if self.fold_v(CharSet::single(c)).contains(folded) {
+            folded
+        } else {
+            c
+        }
     }
 
     /// `[ ClassContents ]` in `v` mode, cursor at `[`.
@@ -969,8 +1008,7 @@ impl<'a> Parser<'a> {
                     "Negated character class may contain strings",
                 ));
             }
-            let folded = self.fold(v.chars);
-            v = VSet::chars(folded.complement());
+            v = VSet::chars(v.chars.complement());
         }
         Ok(v)
     }
@@ -1042,7 +1080,7 @@ impl<'a> Parser<'a> {
         self.src[self.pos..].starts_with(s)
     }
 
-    /// One operand (nested class, `\q{..}`, class escape) or, when `ranges`, a range.
+    /// One operand, already case-closed (nested class, `\q{..}`, class escape) or, when `ranges`, a range.
     /// Returns whether it was a range or a single character (`a-z` / `a`): ranges cannot be
     /// set-operation operands.
     fn class_item_v(&mut self, ranges: bool) -> Result<(VSet, bool)> {
@@ -1086,7 +1124,7 @@ impl<'a> Parser<'a> {
                     let Esc::Set(set) = self.escape(true)? else {
                         return Err(Error::syntax(self.span_from(start), "Invalid escape"));
                     };
-                    return Ok((VSet::chars(set), false));
+                    return Ok((VSet::chars(self.fold_v(set)), false));
                 }
             }
             _ => {}
@@ -1101,9 +1139,11 @@ impl<'a> Parser<'a> {
                     "Range out of order in character class",
                 ));
             }
-            return Ok((VSet::chars(CharSet::from_ranges([(lo, hi)])), true));
+            let set = self.fold_v(CharSet::from_ranges([(lo, hi)]));
+            return Ok((VSet::chars(set), true));
         }
-        Ok((VSet::chars(CharSet::from_ranges([(lo, lo)])), false))
+        let set = self.fold_v(CharSet::from_ranges([(lo, lo)]));
+        Ok((VSet::chars(set), false))
     }
 
     /// `ClassSetCharacter`.
@@ -1171,7 +1211,8 @@ impl<'a> Parser<'a> {
 
     fn push_string(&self, v: &mut VSet, s: Vec<char>) {
         if s.len() == 1 {
-            v.chars = v.chars.union(&CharSet::single(s[0]));
+            // V8 keeps only the folded character: `[\q{K}]` under `iv` matches `k` alone.
+            v.chars = v.chars.union(&CharSet::single(self.canon(s[0])));
         } else {
             v.may_strings = true;
             v.strings
@@ -1259,6 +1300,7 @@ impl<'a> Parser<'a> {
         if let Kind::NonCapture(Some(f)) = &kind {
             self.flags = *f;
         }
+        self.stale_i = self.flags.i;
         let sub = self.disjunction();
         self.flags = saved;
         self.depth -= 1;
@@ -1499,6 +1541,26 @@ mod tests {
             syntax(p);
         }
         assert!(!ok("(?<n>a)|(?<n>b)").is_empty());
+    }
+
+    #[test]
+    fn stale_ignore_case_after_groups() {
+        let same = |a: &str, b: &str| assert_eq!(ok(a), ok(b), "{a} vs {b}");
+        let tail = |p: &str| ok(p).split_once(' ').map(|(_, t)| t.to_string());
+        let kelvin = |p: &str| {
+            let re = parse(p).unwrap_or_else(|e| panic!("{p}: {}", e.message));
+            crate::interp::is_match(&re, crate::Op::FullMatch, "\u{212A}", 1000).unwrap()
+        };
+        assert!(kelvin(r"/(?i:)\w/u"));
+        assert!(kelvin(r"/(?i:)[\w]/v"));
+        assert!(!kelvin(r"/(?i:)k/u"));
+        assert!(!kelvin(r"/(?i:)[k]/u"));
+        assert!(kelvin(r"/(?i:)[k]/v"));
+        assert!(!kelvin(r"/(?-i:)[k]/iu"));
+        assert!(!kelvin(r"/(?i:)(?:)\w/u"));
+        assert_eq!(tail("/(?i:)[k]/"), tail("/(?:)[k]/"));
+        same(r"/[\w--k]/iv", r"/[\w--K]/iv");
+        same(r"/[\q{K}]/iv", "/[k]/v");
     }
 
     #[test]

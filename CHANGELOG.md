@@ -17,6 +17,13 @@ All notable changes to this project are documented here. The format follows
   in components.
 - The P7 screens (Lens, Stress, Translate) are removed until their UI phases (UI4; v0.8; v0.9).
 
+### Fixed — JavaScript flavour
+- `\w`, `\W`, `\p{…}` and classes after a modifier group under `u`/`v`: V8 does not fully restore
+  `i` when the group closes, so `/(?i:)\w/u` matches U+212A. Now modelled as the engine does it.
+- `iv` classes fold every operand before `&&`, `--` and negation (`[\w--k]` no longer matches `k`;
+  `\P{Lu}` excludes lower-case letters), and a single character in `\q{…}` matches only its folded
+  form.
+
 ## [0.5.0] — 2026-11-25
 
 The v0.5 scope of the plan (§3): JavaScript, Python, Go and Java (+ Rust), regular fragment with

@@ -57,6 +57,7 @@ const TOKENS: &[&str] = &[
     "(?:",
     "(?i:",
     "(?-i:",
+    "(?-i:",
     "(?m:",
     "(?s:",
     "(?<n>",
@@ -116,6 +117,7 @@ const TOKENS: &[&str] = &[
     "\r",
     "\\p{Lu}",
     "\\P{L}",
+    "\\P{Lu}",
     "\\p{sc=Greek}",
     "\\p{Script_Extensions=Latn}",
     "\\p{gc=Nd}",
@@ -125,6 +127,7 @@ const TOKENS: &[&str] = &[
     "&&",
     "--",
     "\\q{ab|c}",
+    "\\q{K}",
     "\\q{}",
     "[[a-z]",
     "\\p{RGI_Emoji}",
@@ -375,6 +378,126 @@ fn known_cases() {
     for (src, flags) in cases.iter().chain(v_cases) {
         if let Err(e) = check_acceptance(src, flags) {
             failures.push(e.to_string());
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} mismatches:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+/// V8 keeps a second copy of the `i` flag that a closing group does not restore, so what follows
+/// `(?i:a)` or `(?-i:a)` depends on the construct. Every construct, after every kind of group.
+#[test]
+fn ignore_case_after_modifier_groups() {
+    const BEFORE: &[&str] = &[
+        "",
+        "(?i:)",
+        "(?-i:)",
+        "(?i:(?-i:))",
+        "(?-i:(?i:))",
+        "(?i:)(?:)",
+        "(?-i:)(?:)",
+        "(?i:)()",
+        "(?i:)(?=)",
+        "(?i:)(?<!b)",
+        "(?i:)(?m:)",
+        "(?:(?i:))",
+        "(?=(?i:))",
+        "(?:(?i:)|b)",
+        "(?i:)|b",
+    ];
+    const ATOMS: &[&str] = &[
+        "k",
+        "K",
+        "é",
+        ".",
+        "\\w",
+        "\\W",
+        "\\d",
+        "\\D",
+        "\\s",
+        "\\S",
+        "\\b",
+        "\\B",
+        "\\p{Lu}",
+        "\\P{Lu}",
+        "\\p{Ll}",
+        "[k]",
+        "[^k]",
+        "[a-z]",
+        "[^a-z]",
+        "[\\w]",
+        "[\\W]",
+        "[^\\w]",
+        "[^\\W]",
+        "[\\wk]",
+        "[é]",
+        "[\\p{Lu}]",
+        "[^\\p{Lu}]",
+        "[\\P{Lu}]",
+        "[^\\P{Lu}]",
+        "(k)\\1",
+    ];
+    const V_ATOMS: &[&str] = &[
+        "[[k]]",
+        "[[^k]&&k]",
+        "[k&&K]",
+        "[\\w--k]",
+        "[\\p{Lu}&&k]",
+        "[\\P{Lu}&&k]",
+        "[\\q{ab}]",
+        "[\\q{AB}]",
+        "[\\q{k}]",
+        "[\\q{K}]",
+        "[\\q{\u{212A}}]",
+        "[\\q{k}k]",
+        "[\\q{K|ab}]",
+        "[\\q{k}&&K]",
+        "[\\q{k}--K]",
+        "[^\\q{k}]",
+        "[[\\q{k}]]",
+        "[\\w&&\\q{k}]",
+        "[[^k]--K]",
+        "[\\q{ab}&&\\q{AB}]",
+        "[\\q{ab}--\\q{AB}]",
+    ];
+    let hay: Vec<String> = [
+        "",
+        "a",
+        "k",
+        "K",
+        "\u{212A}",
+        "s",
+        "S",
+        "ſ",
+        "é",
+        "É",
+        "1",
+        "-",
+        "ab",
+        "AB",
+        "kK",
+        "k\u{212A}",
+    ]
+    .map(String::from)
+    .to_vec();
+    let mut failures = Vec::new();
+    for flags in ["", "i", "u", "iu", "v", "iv"] {
+        let v = if flags.contains('v') { V_ATOMS } else { &[] };
+        for atom in ATOMS.iter().chain(v) {
+            for before in BEFORE {
+                let pattern = ours(&format!("{before}{atom}"), flags);
+                let ir = parse(Flavor::JavaScript, &pattern)
+                    .unwrap_or_else(|e| panic!("{pattern}: {}", e.message));
+                for (op, oop) in [(Op::FullMatch, OOp::Full), (Op::Search, OOp::Search)] {
+                    if let Err(e) = interp_check(&ir, op, oop, &hay) {
+                        failures.push(e.to_string());
+                    }
+                }
+            }
         }
     }
     assert!(

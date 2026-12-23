@@ -58,7 +58,22 @@ single characters (never ranges: `[a-z&&b]` is an error). Syntax characters `( )
 must be escaped; reserved double punctuators (`!!`, `##`, …) are errors; a negated class must not
 contain strings (for `--`, only the first operand counts). Strings are tried longest first. Under
 `vi`, every operand is simple-case-folded before the operations, which equals closing each result
-under case folding.
+under case folding. The exception is a single character in `\q{…}`: it is folded but not closed, so
+`[\q{K}]` under `vi` matches only `k`.
+
+## Modifier groups and `i`
+
+V8 14.6 departs from ECMAScript here. It keeps two copies of the `i` flag: one is restored when a
+group closes, the other is only set when a group opens (any group; a plain one copies the enclosing
+flag). So under `u`/`v`, `(?i:a)\w` matches `a` + U+212A although the `\w` is outside the group.
+Refract predicts the engine, so it models both. Without `u`/`v` nothing depends on the second copy.
+
+| Construct | Copy of `i` it reads |
+|---|---|
+| literals, `\b`, back-references | restored |
+| `\w` `\W` outside a class | second copy picks the word set; the result is closed over case by the restored one |
+| `\p{…}` `\P{…}` outside a class | `u`: restored; `v`: second |
+| `[…]` | `u`: closed over case only if both are set; `v`: second |
 
 ## Sticky `y`
 
