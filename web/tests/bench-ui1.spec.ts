@@ -15,7 +15,9 @@ test("an action rewrites the hash, and a reload restores the view", async ({ pag
   await expect(summary(page)).toContainText("No engine matches.");
   await page.reload();
   await expect(page.getByLabel("Full match")).toBeChecked();
-  await expect(lane(page, "Python re")).toContainText("Same");
+  await expect(lane(page, "Go \\(RE2\\)")).toContainText("Same");
+  // The test string agrees, but \d also matches other scripts' digits in Python.
+  await expect(lane(page, "Python re")).toContainText("Predicted to differ on ٠");
   // Back to the default state: back to the clean URL.
   await page.getByText("Search", { exact: true }).click();
   await expect(summary(page)).toContainText("Python and Java match; JavaScript and Go do not.");
@@ -27,17 +29,17 @@ test("a link opens exactly the state it encodes", async ({ page }) => {
   await page.goto(`./#${encodeHash(s)}`);
   await expect(page.locator("li.lane")).toHaveCount(3);
   await expect(page.getByRole("textbox", { name: "Test string 2", exact: true })).toHaveValue("123");
-  await expect(lane(page, "JavaScript")).toContainText("Differs");
-  await expect(lane(page, "Java")).toContainText("Same");
+  await expect(lane(page, "JavaScript")).toContainText("unlike Python");
+  await expect(lane(page, "Java")).toContainText("Predicted to differ on ٠");
   await expect(summary(page)).toContainText("JavaScript differs from Python.");
 });
 
 test("the baseline star moves the bends", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Make Python re the baseline" }).click();
-  await expect(lane(page, "JavaScript")).toContainText("Differs");
-  await expect(lane(page, "Go \\(RE2\\)")).toContainText("Differs");
-  await expect(lane(page, "Java")).toContainText("Same");
+  await expect(lane(page, "JavaScript")).toContainText("unlike Python");
+  await expect(lane(page, "Go \\(RE2\\)")).toContainText("unlike Python");
+  await expect(lane(page, "Java")).toContainText("Predicted to differ on ٠");
   await expect(page.locator(".count")).toContainText("2 of 4 engines disagree with Python re");
 });
 
@@ -55,11 +57,8 @@ test("test strings are edited with escapes and drawn with glyphs", async ({ page
   await expect(page.locator(".tests .glyph", { hasText: "U+0000" })).toBeVisible();
 });
 
-test("outside the example, lanes say analysis arrives in UI2", async ({ page }) => {
+test("an empty regex waits", async ({ page }) => {
   await page.goto("./");
-  await page.locator("textarea.editor").first().fill("a+");
-  await expect(lane(page, "Python re")).toContainText("Analysis arrives in UI2");
-  await expect(summary(page)).toContainText("Live analysis arrives in UI2");
   await page.locator("textarea.editor").first().fill("");
   await expect(summary(page)).toContainText("Waiting for a regex.");
 });
@@ -73,10 +72,11 @@ test("links that cannot be used are explained, and the default example is shown"
   await expect(page.getByRole("alert")).toContainText("damaged");
 });
 
-test("the witness follows the bend you select", async ({ page }) => {
+test("the witness follows the lane you select", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Show the witness where Java differs" }).click();
+  await page.getByRole("button", { name: "Not confirmed: show the predicted difference for Java" }).click();
   const drawer = page.getByRole("dialog", { name: "Witness" });
-  await expect(drawer).toContainText("JDK 25.0.5.1");
-  await expect(drawer).toContainText("find()");
+  await expect(drawer).toContainText("Predicted by the model of JDK 25.0.5.1; the engine has not run.");
+  await drawer.getByText("Engine output").click();
+  await expect(drawer).toContainText('/^\\d+$/.exec("123\\n")');
 });

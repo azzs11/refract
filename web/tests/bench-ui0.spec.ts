@@ -19,20 +19,22 @@ test("the default example: Python and Java match, JavaScript and Go do not", asy
   await page.goto("./");
   await expect(page.locator("p.summary")).toContainText("Python and Java match; JavaScript and Go do not.");
   await expect(page.locator("li.lane")).toHaveCount(4);
-  await expect(lane(page, "Python re")).toContainText("Differs");
-  await expect(lane(page, "Java")).toContainText("Differs");
-  await expect(lane(page, "JavaScript")).toContainText("Same");
+  // Python and Java have not run in this browser, so their difference is only predicted.
+  await expect(lane(page, "Python re")).toContainText("Not confirmed");
+  await expect(lane(page, "Java")).toContainText("Predicted: matches 1 of 1 test string, unlike JavaScript");
+  await expect(lane(page, "JavaScript")).toContainText("Confirmed live");
+  await expect(lane(page, "JavaScript")).toContainText("This browser");
   await expect(lane(page, "Go (RE2)")).toContainText("Same");
-  await expect(lane(page, "Go (RE2)")).toContainText("Recorded on Go 1.27.4");
+  await expect(lane(page, "Go (RE2)")).toContainText("Proved");
   await expect(page.locator("textarea")).toHaveValue("^\\d+$");
   await expect(page.getByLabel("Search")).toBeChecked();
   await expect(page.locator(".tests .glyph", { hasText: "↵" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Test string 1", exact: true })).toHaveValue("123\\n");
 });
 
-test("the witness drawer opens from a bend, a badge or w, and closes with Esc", async ({ page }) => {
+test("the witness drawer opens from a badge or w, and closes with Esc", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Show the witness where Python re differs" }).click();
+  await page.getByRole("button", { name: "Not confirmed: show the predicted difference for Python re" }).click();
   const drawer = page.getByRole("dialog", { name: "Witness" });
   await expect(drawer).toContainText("$ before a final newline");
   await expect(drawer.getByRole("img", { name: "newline" }).first()).toBeVisible();
@@ -40,7 +42,7 @@ test("the witness drawer opens from a bend, a badge or w, and closes with Esc", 
   await expect(drawer).toContainText("No match");
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
-  await page.getByRole("button", { name: "Differs: show the witness for Java" }).click();
+  await page.getByRole("button", { name: "Not confirmed: show the predicted difference for Java" }).click();
   await expect(drawer).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator("body").click({ position: { x: 5, y: 200 } });
@@ -65,7 +67,7 @@ for (const width of WIDTHS) {
   test(`layout and accessibility at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("./");
-    await expect(page.locator("li.lane").first()).toBeVisible();
+    await expect(page.locator(".timing")).toBeVisible(); // everything has settled
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflow, "no horizontal scroll").toBe(false);
     // Prism zone beside the lanes at ≥ 1024 px; a header glyph below that.

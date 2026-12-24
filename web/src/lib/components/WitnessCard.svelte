@@ -24,7 +24,7 @@
 <article class="card" aria-labelledby="witness-title">
   <h2 id="witness-title">{witness.title}</h2>
   <div class="witness-row">
-    <span class="label">Shortest witness</span>
+    <span class="label">{witness.shortest ? "Shortest witness" : "Test string"}</span>
     <code class="witness"><InvisibleText text={witness.text} /></code>
     <button type="button" class="action" onclick={() => copy("witness", witness.text)}>{copied === "witness" ? "Copied" : "Copy"}</button>
   </div>
@@ -33,22 +33,28 @@
       {@const e = engine(p.engine)}
       {@const lane = lanes.find((l) => l.engine === p.engine)}
       <section class="pane" aria-label={`${e.name} result`}>
-        <header><EngineChip engine={e} version /> {#if lane?.evidence}<EvidenceChip evidence={lane.evidence} />{/if}</header>
+        <header><EngineChip engine={e} version live={lane?.evidence?.level === "confirmed"} /> {#if lane?.evidence}<EvidenceChip evidence={lane.evidence} />{/if}</header>
         <p class="outcome">
           {#if p.matched && p.span}
             Matches <code class="span"><InvisibleText text={[...witness.text].slice(p.span[0], p.span[1]).join("")} /></code> at {p.span[0]}–{p.span[1]}
+          {:else if p.matched}
+            Matches
           {:else}
             No match
           {/if}
         </p>
-        <details>
-          <summary>Engine output</summary>
-          <pre>{p.raw}</pre>
-        </details>
+        {#if p.predicted}
+          <p class="prediction">Predicted by the model of {e.engine}; the engine has not run.</p>
+        {:else}
+          <details>
+            <summary>Engine output</summary>
+            <pre>{p.raw}</pre>
+          </details>
+        {/if}
       </section>
     {/each}
   </div>
-  <p class="why">{witness.why} <a href={witness.specHref} rel="noopener">Spec entry</a></p>
+  {#if witness.why}<p class="why">{witness.why} <a href={witness.specHref} rel="noopener">Spec entry</a></p>{/if}
   <div class="actions">
     {#each ACTIONS as a (a)}
       {#if a === "Copy permalink"}
@@ -69,7 +75,8 @@
   .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s-3); }
   .pane { display: grid; gap: var(--s-2); padding: var(--s-3); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--surface); }
   .pane header { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
-  .outcome { margin: 0; }
+  .outcome, .prediction { margin: 0; }
+  .prediction { color: var(--ink-muted); font-size: var(--text-12); }
   .span { outline: 1.5px solid var(--witness); outline-offset: 1px; border-radius: 2px; padding: 0 2px; }
   details summary { cursor: pointer; color: var(--ink-muted); font-size: var(--text-12); min-height: 24px; }
   pre { margin: var(--s-2) 0 0; padding: var(--s-2); background: var(--paper); border-radius: var(--radius); font-size: var(--text-12); white-space: pre-wrap; }

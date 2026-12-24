@@ -4,6 +4,8 @@
   import { ENGINES, SHIPPED, engineVars } from "$lib/engines";
   import { baselineOf, encodeEscapes, decodeEscapes, type Action } from "$lib/state/actions";
   import { FLAGS, LIMITS, type BenchState } from "$lib/state/schema";
+  import { flagReach } from "$lib/core/patterns";
+  import type { Diagnostic } from "$lib/core/session.svelte";
   import type { Flavour, Operation } from "$lib/types";
   import EngineShape from "./EngineShape.svelte";
   import InvisibleText from "./InvisibleText.svelte";
@@ -11,8 +13,10 @@
   let {
     bench,
     dispatch,
+    diagnostic,
+    onrun,
     regexInput = $bindable(),
-  }: { bench: BenchState; dispatch: (a: Action) => void; regexInput?: HTMLTextAreaElement } = $props();
+  }: { bench: BenchState; dispatch: (a: Action) => void; diagnostic: Diagnostic | null; onrun: () => void; regexInput?: HTMLTextAreaElement } = $props();
 
   const FLAVOURS: { id: Flavour; label: string }[] = [
     { id: "js", label: "JavaScript" },
@@ -32,6 +36,17 @@
   const rows = $derived(Math.max(3, bench.regex.split("\n").length));
   const base = $derived(baselineOf(bench));
   const ESCAPE_HINT = "\\n, \\t, \\u{…} for invisibles";
+  const label = (id: Flavour) => FLAVOURS.find((f) => f.id === id)?.label ?? id;
+  /** Which engines a flag reaches, when that is not all of them. */
+  function reach(flag: string): string {
+    const to = flagReach(flag, bench.flavour);
+    return to.length === FLAVOURS.length ? "" : `(${to.map(label).join(" and ")} only)`;
+  }
+  function onRegexKey(e: KeyboardEvent) {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    onrun();
+  }
   let importText = $state("");
   let importOpen = $state(false);
 </script>
@@ -44,10 +59,16 @@
     </select>
   </label>
 
-  <label class="field">
-    <span class="label">Regex <kbd>/</kbd></span>
-    <textarea class="code editor" bind:this={regexInput} value={bench.regex} oninput={(e) => dispatch({ type: "regex", value: e.currentTarget.value })} {rows} spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
-  </label>
+  <div class="field">
+    <label class="label" for="regex">Regex <kbd>/</kbd> <span class="muted">(Enter runs, Shift+Enter adds a line)</span></label>
+    <textarea id="regex" class="code editor" class:invalid={diagnostic && !diagnostic.unsupported} aria-invalid={diagnostic !== null && !diagnostic.unsupported} aria-describedby={diagnostic ? "regex-problem" : undefined} onkeydown={onRegexKey} bind:this={regexInput} value={bench.regex} oninput={(e) => dispatch({ type: "regex", value: e.currentTarget.value })} {rows} spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+    {#if diagnostic}
+      <div id="regex-problem" class="problem">
+        <p>{diagnostic.unsupported ? "Valid, but not analysed" : `${label(bench.flavour)} rejects this`}: {diagnostic.message}</p>
+        {#if diagnostic.end > diagnostic.start}<pre class="code" aria-hidden="true">{bench.regex.slice(0, diagnostic.start)}<mark>{bench.regex.slice(diagnostic.start, diagnostic.end)}</mark>{bench.regex.slice(diagnostic.end)}</pre>{/if}
+      </div>
+    {/if}
+  </div>
 
   <fieldset class="field">
     <legend class="label">Operation</legend>
@@ -62,7 +83,7 @@
     <summary><span class="label">Flags</span> <span class="muted">{bench.flags === "" ? "none" : bench.flags}</span></summary>
     <div class="flag-list">
       {#each FLAGS[bench.flavour] as f (f)}
-        <label class="flag"><input type="checkbox" checked={bench.flags.includes(f)} onchange={(e) => dispatch({ type: "flag", letter: f, on: e.currentTarget.checked })} /><code>{f}</code> {FLAG_NAMES[f] ?? ""}</label>
+        <label class="flag"><input type="checkbox" checked={bench.flags.includes(f)} onchange={(e) => dispatch({ type: "flag", letter: f, on: e.currentTarget.checked })} /><code>{f}</code> {FLAG_NAMES[f] ?? ""} <span class="muted">{reach(f)}</span></label>
       {/each}
     </div>
   </details>
@@ -129,6 +150,11 @@
   select, .editor { width: 100%; border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--paper); }
   select { height: var(--target); padding: 0 var(--s-2); }
   .editor { padding: var(--s-2) var(--s-3); font-size: var(--text-14); line-height: var(--leading-code); resize: vertical; }
+  .editor.invalid { border-color: var(--witness); }
+  .problem { display: grid; gap: var(--s-1); font-size: var(--text-12); }
+  .problem p { margin: 0; }
+  .problem pre { margin: 0; padding: var(--s-1) var(--s-2); overflow-x: auto; background: var(--paper); border-radius: var(--radius); }
+  .problem mark { background: none; color: var(--witness); text-decoration: underline wavy; text-underline-offset: 3px; }
   .segmented { display: flex; border: var(--line) solid var(--hairline); border-radius: var(--radius); overflow: hidden; }
   .segmented label { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; min-height: var(--target); padding: 0 var(--s-2); font-size: var(--text-12); cursor: pointer; border-left: var(--line) solid var(--hairline); text-align: center; }
   .segmented label:first-child { border-left: 0; }

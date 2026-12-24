@@ -32,7 +32,7 @@ export const DEFAULT_STATE: BenchState = {
 
 const FLAVOURS: readonly Flavour[] = ["js", "python", "go", "java"];
 const OPERATIONS: readonly Operation[] = ["full", "search", "start"];
-/** Inline flags each source flavour accepts (the core validates the combination in UI2). */
+/** Inline flags each source flavour accepts (the core validates the combination). */
 export const FLAGS: Record<Flavour, readonly string[]> = {
   js: ["i", "m", "s", "u", "v", "y"],
   python: ["i", "m", "s", "x", "a"],
