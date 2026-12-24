@@ -30,7 +30,7 @@
   const result = (r: SpectrumRow) => (r.span ? `${r.span[0]}–${r.span[1]}` : r.outcome);
 </script>
 
-<section class="spectrum" aria-labelledby="spectrum-title">
+<section class="spectrum" data-part="spectrum" aria-labelledby="spectrum-title">
   <header>
     <h2 id="spectrum-title">Spectrum</h2>
     <label class="toggle"><input type="checkbox" bind:checked={onlyDiffering} />Only rows that differ</label>

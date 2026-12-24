@@ -65,7 +65,7 @@
     </select>
   </label>
 
-  <div class="field">
+  <div class="field" data-part="regex">
     <label class="label" for="regex">Regex <kbd>/</kbd> <span class="muted">(Enter runs, Shift+Enter adds a line)</span></label>
     <textarea id="regex" class="code editor" class:invalid={diagnostic && !diagnostic.unsupported} aria-invalid={diagnostic !== null && !diagnostic.unsupported} aria-describedby={diagnostic ? "regex-problem" : undefined} onkeydown={onRegexKey} bind:this={regexInput} value={bench.regex} oninput={(e) => dispatch({ type: "regex", value: e.currentTarget.value })} {rows} spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
     {#if diagnostic}
@@ -76,7 +76,7 @@
     {/if}
   </div>
 
-  <fieldset class="field">
+  <fieldset class="field" data-part="operation">
     <legend class="label">Operation</legend>
     <div class="segmented">
       {#each OPERATIONS as o (o.id)}
@@ -85,7 +85,7 @@
     </div>
   </fieldset>
 
-  <details class="field flags">
+  <details class="field flags" data-part="flags">
     <summary><span class="label">Flags</span> <span class="muted">{bench.flags === "" ? "none" : bench.flags}</span></summary>
     <div class="flag-list">
       {#each FLAGS[bench.flavour] as f (f)}
@@ -94,7 +94,7 @@
     </div>
   </details>
 
-  <div class="field">
+  <div class="field" data-part="tests">
     <div class="label-row">
       <span class="label" id="tests-label">Test strings <span class="muted">({ESCAPE_HINT})</span></span>
       <span class="tools">

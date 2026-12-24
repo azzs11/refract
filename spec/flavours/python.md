@@ -13,7 +13,7 @@ Sources: `Lib/re/_parser.py` and `Lib/re/_compiler.py` (CPython 3.15), the `re` 
 |---|---|
 | Matching | backtracking, leftmost-first; exponential worst case (no memoisation) |
 | `.` | any char except `\n`; with `s`: any |
-| `$` | **end of haystack or just before a final `\n`** (`TextEndOrFinalNewline`) |
+| `$` | **end of haystack or just before a final `\n`** |
 | `\Z`, `\z` | end of haystack only |
 | `^` / `$` with `m` | line start / end; line terminator `\n` only |
 | `\d \w \s` | Unicode by default, *Python's* definitions: `\w` = `str.isalnum()` or `_`; `\s` includes `\x1c`–`\x1f`. ASCII with `a` |

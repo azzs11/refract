@@ -8,10 +8,12 @@
   const TABS = [
     { label: "Bench", route: "/" },
     { label: "Lens", route: "/lens" },
-    { label: "Learn", when: "UI5" },
-    { label: "Engines", when: "UI5" },
-    { label: "About", when: "UI5" },
+    { label: "Learn", route: "/learn" },
+    { label: "Engines", route: "/engines" },
+    { label: "About", route: "/about" },
   ];
+  /** A tour is part of Learn. */
+  const here = (route: string) => page.route.id === route || (route !== "/" && page.route.id?.startsWith(`${route}/`));
 
   /** Pages share the state in the hash, which changes without this component knowing: a link
    *  takes the current one along just before it can be used. */
@@ -44,11 +46,7 @@
     <ul>
       {#each TABS as t (t.label)}
         <li>
-          {#if t.route}
-            <a href={base + t.route} aria-current={page.route.id === t.route ? "page" : undefined} onpointerdown={carry} onfocus={carry} onclick={() => (menuOpen = false)}>{t.label}</a>
-          {:else}
-            <span class="soon" aria-disabled="true" title={`Arrives in ${t.when}`}>{t.label}</span>
-          {/if}
+          <a href={base + t.route} aria-current={here(t.route) ? "page" : undefined} onpointerdown={carry} onfocus={carry} onclick={() => (menuOpen = false)}>{t.label}</a>
         </li>
       {/each}
     </ul>
@@ -79,9 +77,8 @@
   .wordmark .glass { fill: var(--surface); }
   .wordmark .out1, .wordmark .out2 { stroke: var(--witness); }
   nav ul { display: flex; gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
-  nav a, nav .soon { display: inline-flex; align-items: center; height: var(--target); padding: 0 var(--s-3); border-radius: var(--radius); text-decoration: none; color: var(--ink-muted); }
+  nav a { display: inline-flex; align-items: center; height: var(--target); padding: 0 var(--s-3); border-radius: var(--radius); text-decoration: none; color: var(--ink-muted); }
   nav a[aria-current="page"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink); border-radius: 0; }
-  nav .soon { cursor: default; }
   .actions { margin-left: auto; display: flex; gap: var(--s-2); }
   .ghost { display: inline-flex; align-items: center; gap: var(--s-2); height: var(--target); min-width: var(--target); padding: 0 var(--s-3); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--surface); cursor: pointer; transition: border-color var(--t-hover) var(--ease); }
   .ghost:hover { border-color: var(--ink-muted); }
