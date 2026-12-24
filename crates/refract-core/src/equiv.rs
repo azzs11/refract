@@ -86,6 +86,40 @@ pub fn equivalent_regex(a: &Regex, b: &Regex, op: Op, budget: &Budget) -> Result
     dfa_product(&dfas[0], &dfas[1], budget)
 }
 
+/// What the second automaton construction said about an equivalence.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CrossCheck {
+    /// Thompson and subset construction reach the same verdict.
+    Agrees,
+    /// It could not run (a construct it does not support, or its budget); says why.
+    NotRun(String),
+}
+
+/// Is a proof of equivalence confirmed by the second, independent construction? An error if the
+/// two constructions contradict each other, which is a bug in one of them.
+pub fn cross_check_equivalence(
+    a: &Regex,
+    b: &Regex,
+    op: Op,
+    budget: &Budget,
+) -> Result<CrossCheck> {
+    let second = || -> Result<Report> {
+        let x = lower(a, op, budget)?;
+        let y = lower(b, op, budget)?;
+        let langs = [(&x, a.domain), (&y, b.domain)];
+        let (_, dfas) = crate::automata::shared_dfas_by(&langs, Engine::Thompson, budget)?;
+        dfa_product(&dfas[0], &dfas[1], budget)
+    };
+    match second() {
+        Ok(r) if r.verdict == Verdict::Equivalent => Ok(CrossCheck::Agrees),
+        Ok(_) => Err(crate::error::Error::unsupported(
+            crate::error::Span::default(),
+            "the two automaton constructions disagree (please report this pattern)",
+        )),
+        Err(e) => Ok(CrossCheck::NotRun(e.message)),
+    }
+}
+
 /// Compares two parsed regexes: exactly when both lower to automata, otherwise by the bounded
 /// check (ADR-0011). The verdict says which it was.
 pub fn compare(a: &Regex, b: &Regex, op: Op, budget: &Budget) -> Result<Report> {
@@ -366,6 +400,36 @@ mod tests {
             Verdict::Different(w) => (w.text, w.accepted_by),
             other => panic!("expected a witness, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_proof_is_cross_checked_in_both_domains() {
+        let budget = Budget::default().start();
+        let check = |a: (Flavor, &str), b: (Flavor, &str)| {
+            let a = parse(a.0, a.1).unwrap();
+            let b = parse(b.0, b.1).unwrap();
+            let rep = compare(&a, &b, Op::Search, &budget).unwrap();
+            assert_eq!(rep.verdict, Verdict::Equivalent);
+            cross_check_equivalence(&a, &b, Op::Search, &budget).unwrap()
+        };
+        // JavaScript without `u` works on UTF-16 code units, Go and Python on code points.
+        let js = (Flavor::JavaScript, r"\d+$");
+        assert_eq!(check(js, (Flavor::Go, r"\d+$")), CrossCheck::Agrees);
+        let py = (Flavor::Python, "a|b");
+        assert_eq!(check(py, (Flavor::Go, "[ab]")), CrossCheck::Agrees);
+        // Look-behind exists in the derivative construction only, and `^` is lowered to one.
+        for p in ["(?<=a)b", "^a"] {
+            let r = check((Flavor::Python, p), (Flavor::Java, p));
+            assert!(matches!(r, CrossCheck::NotRun(_)), "{p}: {r:?}");
+        }
+    }
+
+    #[test]
+    fn a_wrong_proof_would_be_caught() {
+        let budget = Budget::default().start();
+        let a = parse(Flavor::Go, "a+").unwrap();
+        let b = parse(Flavor::Go, "a*").unwrap();
+        assert!(cross_check_equivalence(&a, &b, Op::FullMatch, &budget).is_err());
     }
 
     /// Bounded comparison (ADR-0011): real differences found exactly, no-difference labelled.

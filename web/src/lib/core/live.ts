@@ -1,52 +1,74 @@
-// Live JavaScript check: replay a witness on this browser's own RegExp engine, exactly as
-// oracle/node/runner.mjs does (full match: sticky start + look-ahead end).
-import type { Op } from "./api";
+// The browser's own RegExp engine, called the way oracle/node/runner.mjs calls V8. `runLive`
+// runs in a worker (live.worker.ts), because a slow regex can only be stopped by ending it.
+import type { Operation, TestOutcome } from "../types";
 
-export function jsLiteral(p: string): [string, string] {
-  const m = /^\/(.*)\/([a-z]*)$/s.exec(p);
-  return m ? [m[1]!, m[2]!] : [p, ""];
+export interface LiveRequest {
+  regex: string;
+  flags: string;
+  operation: Operation;
+  tests: string[];
 }
 
-export function jsMatches(pattern: string, op: Op, input: string): boolean | string {
-  const [src, flags] = jsLiteral(pattern);
+export type LiveReply =
+  | { status: "done"; tests: TestOutcome[] }
+  | { status: "rejected"; message: string }
+  | { status: "slow"; ms: number; budgetMs: number };
+
+export const LIVE_BUDGET_MS = 2_000;
+
+export function runLive({ regex, flags, operation, tests }: LiveRequest): LiveReply {
+  let rx: RegExp;
   try {
-    const rx = op === "full"
-      ? new RegExp(`(?:${src})(?![\\s\\S])`, flags.replace("y", "") + "y")
-      : new RegExp(src, flags);
-    rx.lastIndex = 0;
-    return rx.test(input);
+    // The bare regex must compile: wrapping it can hide an error such as a trailing `\`.
+    rx = new RegExp(regex, flags);
+    const sticky = `${flags.replace("y", "")}y`;
+    // Full match: sticky pins the start and a look-ahead checks the end, whatever `m` says.
+    if (operation === "full") rx = new RegExp(`(?:${regex})(?![\\s\\S])`, sticky);
+    if (operation === "start") rx = new RegExp(regex, sticky);
   } catch (e) {
-    return String((e as Error).message);
+    // V8 repeats the whole regex before the reason.
+    const message = (e as Error).message;
+    return { status: "rejected", message: message.startsWith("Invalid regular expression: /") ? message.slice(message.lastIndexOf(": ") + 2) : message };
   }
+  return {
+    status: "done",
+    tests: tests.map((t) => {
+      rx.lastIndex = 0;
+      const m = rx.exec(t);
+      const call = `${rx}.exec(${JSON.stringify(t)})`;
+      if (!m) return { matched: false, raw: `${call}\n→ null` };
+      // RegExp counts UTF-16 units; the page counts characters.
+      const start = [...t.slice(0, m.index)].length;
+      const end = start + [...m[0]].length;
+      return { matched: true, span: [start, end], raw: `${call}\n→ ${JSON.stringify([...m].map((g) => g ?? null))}, index ${m.index}` };
+    }),
+  };
 }
 
-export function browserEngine(): string {
-  const ua = navigator.userAgent;
-  if (/Firefox\//.test(ua)) return "SpiderMonkey (Firefox)";
-  if (/Chrome\/|Chromium\/|Edg\//.test(ua)) return "V8 (this browser)";
-  if (/Safari\//.test(ua)) return "JavaScriptCore (Safari)";
-  return "this browser's engine";
-}
-
-/** Times `RegExp.test` on growing attacks in a throwaway worker (killed on timeout). */
-export function timeAttack(pattern: string, op: Op, build: (n: number) => string, ns: number[],
-  onPoint: (n: number, ms: number | null) => void, timeoutMs = 2000): Promise<void> {
-  const [src, flags] = jsLiteral(pattern);
-  const code = `onmessage = (e) => { const {src, flags, full, s} = e.data;
-    const rx = full ? new RegExp("^(?:" + src + ")$", flags) : new RegExp(src, flags);
-    const t = performance.now(); rx.test(s); postMessage(performance.now() - t); };`;
-  const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
-  return (async () => {
-    for (const n of ns) {
-      const w = new Worker(url);
-      const ms = await new Promise<number | null>((res) => {
-        const timer = setTimeout(() => { w.terminate(); res(null); }, timeoutMs);
-        w.onmessage = (e) => { clearTimeout(timer); w.terminate(); res(e.data as number); };
-        w.postMessage({ src, flags: flags.replace("y", ""), full: op === "full", s: build(n) });
-      });
-      onPoint(n, ms);
-      if (ms === null || ms > 250) break;
-    }
-    URL.revokeObjectURL(url);
-  })();
+/** Runs the request in its own worker and ends it at the budget or when `signal` aborts. */
+export function live(request: LiveRequest, signal: AbortSignal, budgetMs = LIVE_BUDGET_MS): Promise<LiveReply> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./live.worker.ts", import.meta.url), { type: "module" });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      clearTimeout(timer);
+      worker.terminate();
+    };
+    signal.addEventListener("abort", () => { stop(); reject(new Error("cancelled")); }, { once: true });
+    worker.onerror = (e) => { stop(); reject(new Error(e.message || "the regex worker could not be loaded")); };
+    worker.onmessage = (e: MessageEvent<"ready" | LiveReply>) => {
+      if (e.data !== "ready") {
+        stop();
+        resolve(e.data);
+        return;
+      }
+      // Loading the worker is not the regex's fault: the clock starts here.
+      const t0 = performance.now();
+      timer = setTimeout(() => {
+        stop();
+        resolve({ status: "slow", ms: Math.round(performance.now() - t0), budgetMs });
+      }, budgetMs);
+      worker.postMessage(request);
+    };
+  });
 }

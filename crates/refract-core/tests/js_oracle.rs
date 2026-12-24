@@ -11,7 +11,7 @@ use common::cases;
 use proptest::prelude::*;
 use refract_oracle::{Engine as Oracle, EngineKind, Mode, Op as OOp, Outcome};
 use refract_regex::equiv::escape;
-use refract_regex::{Budget, Flavor, Op, parse};
+use refract_regex::{Budget, Engine, Flavor, Op, parse};
 use std::sync::Mutex;
 
 static JS: Mutex<Option<Oracle>> = Mutex::new(None);
@@ -229,6 +229,48 @@ proptest! {
                     m.accepts(h), want,
                     "{} of /{}/{} on {}: refract vs V8", op.name(), src, flags, escape(h)
                 );
+            }
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(cases(5_000)))]
+
+    /// Match at start: `Regex::at_start` against V8 with the sticky flag, by the interpreter
+    /// and by both automaton constructions.
+    #[test]
+    fn match_at_start_is_sticky_search(((src, flags), hay) in case().prop_flat_map(|c| {
+        let u = c.1.contains('u');
+        (Just(c), inputs(u))
+    })) {
+        let Ok(ir) = parse(Flavor::JavaScript, &ours(&src, flags)) else { return Ok(()) };
+        let ir = ir.at_start();
+        let refs: Vec<&str> = hay.iter().map(String::as_str).collect();
+        let sticky = format!("{}y", flags.replace('y', ""));
+        let Some(out) = with_node(|js| js.run_with_flags(&src, &sticky, OOp::Search, &refs)) else {
+            return Ok(());
+        };
+        let Outcome::Matched(real) = out.map_err(|e| TestCaseError::fail(e.to_string()))? else {
+            return Err(TestCaseError::fail(format!("we parsed /{src}/{flags} but V8 rejects it")));
+        };
+        let budget = Budget::small().start();
+        let dfas: Vec<_> = [Engine::Derivative, Engine::Thompson]
+            .into_iter()
+            .filter_map(|engine| {
+                let lang = refract_regex::regular::lower(&ir, Op::Search, &budget).ok()?;
+                let langs = [(&lang, ir.domain)];
+                let (_, mut d) =
+                    refract_regex::automata::shared_dfas_by(&langs, engine, &budget).ok()?;
+                Some((engine, d.remove(0)))
+            })
+            .collect();
+        for (h, want) in hay.iter().zip(real) {
+            if let Ok(got) = refract_regex::interp::is_match(&ir, Op::Search, h, 200_000) {
+                prop_assert_eq!(got, want, "interpreter, /{}/{} at the start of {}", src, sticky, escape(h));
+            }
+            for (engine, d) in &dfas {
+                prop_assert_eq!(d.accepts(h), want, "{:?}, /{}/{} at the start of {}", engine, src, sticky, escape(h));
             }
         }
     }

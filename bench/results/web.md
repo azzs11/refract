@@ -1,28 +1,28 @@
-# Web app benchmark (P7)
+# Web app benchmark (UI2)
 
-Measured on the P7 app (Vite + Svelte). The app is being rebuilt to the design spec (UI0–UI6);
-the WASM latency benchmark returns with UI2 and these numbers will be remeasured then.
+From `bench/results/web.json` and `bench/results/lighthouse.json`; rerun with the commands in
+[bench/web/README.md](../web/README.md).
 
-Generated from `bench/results/web.json` and `bench/results/lighthouse.json`; rerun with the
-commands in [bench/web/README.md](../web/README.md).
+## One analysis in WebAssembly
 
-## Five-engine refraction in WebAssembly
-
-84 of 85 patterns from `bench/web/corpus.json` (common validation regexes + the
-ReDoS corpus), written for Python, full match, compared against JavaScript, Go, Java and Rust in
-a Web Worker on chromium 158.0.8127.37. Time is the worker's own measurement of the WASM call.
+The 85 patterns of `bench/web/corpus.json` (common validation regexes and the ReDoS corpus),
+written for Python, full match, one test string, four engines, on chromium 159.0.8154.113. The time is
+what the page reports: every WebAssembly call of one analysis added up (a prediction per engine,
+then each engine compared with JavaScript over all strings). It leaves out the 400 ms pause after
+typing, loading the module, and JavaScript's own run.
 
 | median | p95 | max | target (plan §10) |
 |---|---|---|---|
-| 12 ms | 16 ms | 19 ms | median < 50 ms, p95 < 500 ms |
+| 5 ms | 8 ms | 27 ms | median < 50 ms, p95 < 500 ms |
 
-The one pattern not measured is `^\p{L}+$`: CPython `re` has no `\p{..}`, so the page
-reports the syntax error (as the engine does).
+The P7 app's figures (median 12 ms) measured something else: five engines, compared but not run
+on a test string.
 
 ## Lighthouse (mobile)
 
 | performance | accessibility | best practices | SEO |
 |---|---|---|---|
-| 99 | 100 | 100 | 100 |
+| 95 | 100 | 100 | 100 |
 
-first-contentful-paint 1.1 s, largest-contentful-paint 1.1 s, total-blocking-time 0 ms, cumulative-layout-shift 0.066, speed-index 1.1 s.
+first-contentful-paint 2.4 s, largest-contentful-paint 2.4 s, total-blocking-time 0 ms, cumulative-layout-shift 0, speed-index 2.4 s. Performance was 99 in the P7 app: the stylesheets now
+block the first paint, which is left for the polish phase.

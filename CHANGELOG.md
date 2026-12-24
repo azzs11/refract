@@ -5,6 +5,39 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — web app UI2 (the core runs on the Bench)
+- Any regex is analysed, in the browser. JavaScript runs on the browser's own engine, in a worker
+  that is ended after 2 s. Python, Go and Java are predicted by their models and labelled
+  *Not confirmed*: *Differs* is only said when both engines have run.
+- Each engine is compared with the baseline over all strings, not only the test strings: *Same*
+  needs a proof, and a difference the test strings miss is shown with a shortest string that can
+  be added to them. This corrected the example: Python's `\d` matches digits such as `٠`, so
+  Python and Java are not the same there, as the fixed results had said.
+- If the browser contradicts the model of V8, the page says so and claims nothing further.
+- The regex is parsed as you type and errors are marked in place. Enter runs at once; an edit
+  cancels the running analysis.
+- "Match at start" in the core (`Regex::at_start`), checked against V8's sticky flag on random
+  patterns. Flags `i m s` reach every engine and `x` Python and Java; others stay with their own.
+- `cross_check_equivalence`: a proof repeated by the second automaton construction
+  ([ADR-0015](docs/adr/0015-bench-evidence.md)). wasm: `predict` and `relate`.
+
+### Removed
+- The P7 page's unused worker calls (`refract`, `dfa`, `redos`, `translate`) from `web/`; the
+  WebAssembly functions stay for the later screens.
+
+### Added — web app UI1 (state and selectors)
+- One store (`src/lib/state`): the URL hash is the source of truth (`#s=1.<base64url(deflate)>`,
+  fields equal to the default left out, the default state is a clean URL). Bad or newer links are
+  explained and fall back to the default example; decoding never throws.
+- Pure actions (`reduce`) and selectors (`lanes`, `summary`, `disagreeCount`, `witness`,
+  `spectrum`): lane states, the summary sentence (rejections count as disagreements), the witness
+  for the bend you select, spans for the Spectrum strip. 22 Vitest tests.
+- The Bench is driven by them: editable test strings (escapes `\n \t \u{…}` with glyphs drawn),
+  Add / Import / Remove, flags per flavour, engine toggles, the baseline star. Results are fake
+  but true: only the example `^\d+$`, whose answers for every operation were checked on the real
+  engines; anything else says analysis arrives in UI2.
+- CI runs the unit tests.
+
 ### Changed — web app UI0 (design spec, static mock)
 - `web/` is now SvelteKit (adapter-static, output `dist/`) with `tokens.css`, self-hosted Inter /
   Newsreader / JetBrains Mono, per-engine colour + pattern + shape (`engines.ts`), light theme.

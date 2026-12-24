@@ -6,13 +6,14 @@
   import type { Lane } from "$lib/types";
   import EngineChip from "./EngineChip.svelte";
   import EvidenceChip from "./EvidenceChip.svelte";
+  import InvisibleText from "./InvisibleText.svelte";
   import VerdictBadge from "./VerdictBadge.svelte";
 
-  let { engine, lane, baseline, onwitness }: { engine: Engine; lane: Lane; baseline: boolean; onwitness: () => void } = $props();
+  let { engine, lane, baseline, onwitness, onsplit }: { engine: Engine; lane: Lane; baseline: boolean; onwitness: () => void; onsplit?: (text: string) => void } = $props();
   const bent = $derived(lane.state === "differs");
 </script>
 
-<li class={`lane ${lane.state}`} style={engineVars(engine)} aria-label={`${engine.name}: ${lane.state === "differs" ? "differs" : lane.state}`}>
+<li class={`lane ${lane.state}`} style={engineVars(engine)} aria-label={`${engine.name}: ${lane.state.replace("-", " ")}`}>
   <div class="beam">
     <svg aria-hidden="true" focusable="false">
       {#if lane.state === "error"}
@@ -32,16 +33,25 @@
     <div class="row">
       {#if bent}
         <button class="badge-button" type="button" onclick={onwitness} aria-label={`Differs: show the witness for ${engine.name}`}><VerdictBadge state={lane.state} /></button>
+      {:else if lane.predictedDifference && lane.results.length > 0}
+        <button class="badge-button" type="button" onclick={onwitness} aria-label={`Not confirmed: show the predicted difference for ${engine.name}`}><VerdictBadge state={lane.state} /></button>
       {:else}
         <VerdictBadge state={lane.state} />
       {/if}
       {#if lane.evidence}<EvidenceChip evidence={lane.evidence} />{/if}
     </div>
     <div class="row">
-      <span class="summary">{lane.reason ?? lane.summary}</span>
+      <span class="summary">{lane.summary}</span>
     </div>
+    {#if lane.split !== undefined}
+      <div class="row">
+        <span class="summary">Predicted to differ on <code class="split"><InvisibleText text={lane.split} /></code></span>
+        {#if onsplit}<button class="add" type="button" onclick={() => onsplit?.(lane.split ?? "")} aria-label={`Add the string on which ${engine.name} is predicted to differ to the test strings`}>Add as test</button>{/if}
+      </div>
+    {/if}
+    {#if lane.note}<div class="row"><span class="summary">{lane.note}</span></div>{/if}
   </div>
-  <div class="who"><EngineChip {engine} version {baseline} /></div>
+  <div class="who"><EngineChip {engine} version live={lane.results.length > 0 && lane.evidence?.level === "confirmed"} {baseline} /></div>
 </li>
 
 <style>
@@ -71,7 +81,7 @@
   }
   .ray.pending, .ray.idle { stroke: var(--hairline); }
   .ray.slow { stroke-dasharray: 0.03 0.02; animation: none; }
-  .ray.not-confirmed { stroke: var(--ink-muted); }
+  .ray.not-confirmed { stroke: var(--ink-muted); stroke-dasharray: 0.02 0.012; animation: none; }
   @keyframes draw { to { stroke-dashoffset: 0; } }
   .lane.pending, .lane.not-confirmed { background-image: linear-gradient(var(--surface), var(--surface)); }
   .bend {
@@ -100,6 +110,8 @@
   .info { display: grid; gap: var(--s-1); min-width: 0; }
   .row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
   .summary { color: var(--ink-muted); font-size: var(--text-12); }
+  .split { padding: 0 var(--s-1); border: var(--line) solid var(--witness); border-radius: var(--radius); color: var(--witness); }
+  .add { min-height: 28px; padding: 0 var(--s-2); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--surface); font-size: var(--text-12); cursor: pointer; }
   .badge-button { padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--radius-pill); }
   .who { justify-self: end; min-width: 0; }
   .lane.differs { border-color: var(--witness); border-left: 0; }

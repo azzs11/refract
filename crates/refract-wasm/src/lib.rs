@@ -4,8 +4,8 @@
 
 #![forbid(unsafe_code)]
 
-use refract_core::equiv::{Side, Verdict, compare, escape};
-use refract_core::{Budget, Error, Flavor, Op, parse as parse_pattern};
+use refract_core::equiv::{CrossCheck, Side, Verdict, compare, cross_check_equivalence, escape};
+use refract_core::{Budget, Error, Flavor, Op, Regex, parse as parse_pattern};
 use serde_json::{Value, json};
 use std::time::Duration;
 use wasm_bindgen::prelude::*;
@@ -118,6 +118,99 @@ pub fn refract(from: &str, pattern: &str, targets: &str, op_name: &str) -> Strin
     out(
         json!({"ok": true, "pattern": pattern, "source": f.name(), "operation": o.name(), "engines": rows}),
     )
+}
+
+/// The pattern under one of the page's operations. The core analyses `full` and `search`;
+/// `start` (match at start) is a search with a regex that can only match at the start.
+fn prepared(flavor_name: &str, pattern: &str, op_name: &str) -> Result<(Regex, Op), Value> {
+    let named = |e: String| json!({"kind": "request", "message": e});
+    let f = flavor(flavor_name).map_err(named)?;
+    let re = parse_pattern(f, pattern).map_err(|e| error_json(&e, pattern))?;
+    if op_name == "start" {
+        return Ok((re.at_start(), Op::Search));
+    }
+    Ok((re, op(op_name).map_err(named)?))
+}
+
+/// Steps the reference interpreter may take per test string.
+const STEP_LIMIT: u64 = 200_000;
+
+/// What the model of `flavor_name` predicts for each test string (a JSON array of strings):
+/// `{ok, matches: [bool]}`, or `{ok: false, error}` when the engine rejects the pattern
+/// (`kind` "syntax") or the model gives up (`kind` "budget").
+#[wasm_bindgen]
+pub fn predict(flavor_name: &str, pattern: &str, op_name: &str, tests: &str) -> String {
+    let tests: Vec<String> = match serde_json::from_str(tests) {
+        Ok(t) => t,
+        Err(e) => {
+            return out(
+                json!({"ok": false, "error": {"kind": "request", "message": e.to_string()}}),
+            );
+        }
+    };
+    let (re, op) = match prepared(flavor_name, pattern, op_name) {
+        Ok(x) => x,
+        Err(error) => return out(json!({"ok": false, "error": error})),
+    };
+    let matches: Result<Vec<bool>, Error> = tests
+        .iter()
+        .map(|t| refract_core::interp::is_match(&re, op, t, STEP_LIMIT))
+        .collect();
+    out(match matches {
+        Ok(matches) => json!({"ok": true, "matches": matches}),
+        Err(e) => json!({"ok": false, "error": error_json(&e, pattern)}),
+    })
+}
+
+/// How `b` relates to `a` over every string, not only the test strings:
+/// `{ok, relation: "same", cross_checked, note?}` (proven; `cross_checked` when the second
+/// automaton construction agrees), `"bounded"` with `max_len`, or `"differs"` with the shortest
+/// `witness` and whether `a` matches it. The reference interpreter, which shares no code with
+/// the automata, must confirm a witness before it is reported.
+#[wasm_bindgen]
+pub fn relate(
+    a_flavor: &str,
+    a_pattern: &str,
+    b_flavor: &str,
+    b_pattern: &str,
+    op_name: &str,
+) -> String {
+    let run = || -> Result<Value, Value> {
+        let (a, op) = prepared(a_flavor, a_pattern, op_name)?;
+        let (b, _) = prepared(b_flavor, b_pattern, op_name)?;
+        let err = |e: Error| error_json(&e, a_pattern);
+        let budget = budget();
+        Ok(match compare(&a, &b, op, &budget).map_err(err)?.verdict {
+            Verdict::Equivalent => {
+                match cross_check_equivalence(&a, &b, op, &budget).map_err(err)? {
+                    CrossCheck::Agrees => {
+                        json!({"ok": true, "relation": "same", "cross_checked": true})
+                    }
+                    CrossCheck::NotRun(why) => json!({
+                        "ok": true, "relation": "same", "cross_checked": false, "note": why,
+                    }),
+                }
+            }
+            Verdict::NoDifferenceUpTo { max_len, .. } => {
+                json!({"ok": true, "relation": "bounded", "max_len": max_len})
+            }
+            Verdict::Different(w) => {
+                let says = |re| refract_core::interp::is_match(re, op, &w.text, STEP_LIMIT);
+                let (x, y) = (says(&a).map_err(err)?, says(&b).map_err(err)?);
+                if x == y || x != (w.accepted_by == Side::Left) {
+                    return Err(json!({
+                        "kind": "internal",
+                        "message": format!(
+                            "the automata and the interpreter disagree on {} (please report this pattern)",
+                            escape(&w.text)
+                        ),
+                    }));
+                }
+                json!({"ok": true, "relation": "differs", "witness": w.text, "a_matches": x})
+            }
+        })
+    };
+    out(run().unwrap_or_else(|error| json!({"ok": false, "error": error})))
 }
 
 /// Minimal DFA: states, accepting, start, edges labelled by character classes, and the state
@@ -282,6 +375,54 @@ mod tests {
         let js = rows.iter().find(|r| r["flavor"] == "js").unwrap();
         assert_eq!(js["verdict"], "differs", "{v}");
         assert!(rows.iter().any(|r| r["verdict"] == "source"));
+    }
+
+    #[test]
+    fn predictions_per_operation() {
+        let run = |f: &str, p: &str, op: &str| {
+            j(predict(f, p, op, r#"["123\n","x123","123"]"#))["matches"].clone()
+        };
+        // `$` before a final newline: Python and Java yes, JavaScript and Go no.
+        assert_eq!(
+            run("python", r"^\d+$", "search"),
+            json!([true, false, true])
+        );
+        assert_eq!(run("java", r"^\d+$", "search"), json!([true, false, true]));
+        assert_eq!(run("js", r"/^\d+$/", "search"), json!([false, false, true]));
+        assert_eq!(run("go", r"^\d+$", "search"), json!([false, false, true]));
+        assert_eq!(run("python", r"\d+", "search"), json!([true, true, true]));
+        assert_eq!(run("python", r"\d+", "start"), json!([true, false, true]));
+        assert_eq!(run("python", r"\d+", "full"), json!([false, false, true]));
+    }
+
+    #[test]
+    fn predictions_say_why_there_are_none() {
+        let v = j(predict("go", "(?=a)", "search", "[]"));
+        assert_eq!(v["error"]["kind"], "syntax", "{v}");
+        let hard = format!("[{:?}]", "a".repeat(40) + "!");
+        let v = j(predict("python", "^(a+)+$", "search", &hard));
+        assert_eq!(v["error"]["kind"], "budget", "{v}");
+        let v = j(predict("python", "a", "sideways", "[]"));
+        assert_eq!(v["error"]["kind"], "request", "{v}");
+    }
+
+    #[test]
+    fn relations_are_proofs_or_shortest_witnesses() {
+        let v = j(relate("js", r"/\d+$/", "go", r"\d+$", "search"));
+        assert_eq!(v["relation"], "same", "{v}");
+        assert_eq!(v["cross_checked"], true, "{v}");
+        // The second construction has no look-behind, which is what `^` becomes.
+        let v = j(relate("js", r"/^\d+$/", "go", r"^\d+$", "search"));
+        assert_eq!(v["relation"], "same", "{v}");
+        assert_eq!(v["cross_checked"], false, "{v}");
+        let v = j(relate("js", r"/^\d+$/", "python", r"^\d+$", "search"));
+        assert_eq!(v["relation"], "differs", "{v}");
+        assert_eq!(v["witness"].as_str().unwrap().chars().count(), 1, "{v}");
+        assert_eq!(v["a_matches"], false, "{v}");
+        let v = j(relate("js", r"/(a+)\1/", "python", r"(a+)\1", "full"));
+        assert_eq!(v["relation"], "bounded", "{v}");
+        let v = j(relate("go", "(?=a)", "python", "(?=a)", "search"));
+        assert_eq!(v["error"]["kind"], "syntax", "{v}");
     }
 
     #[test]
