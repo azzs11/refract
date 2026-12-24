@@ -116,7 +116,8 @@ test("tokens only: no hard-coded hex colours in components or routes", () => {
   const dirs = ["src/lib/components", "src/routes"];
   const offenders: string[] = [];
   for (const d of dirs)
-    for (const f of readdirSync(d)) {
+    for (const f of readdirSync(d, { recursive: true, encoding: "utf8" })) {
+      if (!f.endsWith(".svelte")) continue;
       const text = readFileSync(join(d, f), "utf8");
       const hits = text.match(/#[0-9a-fA-F]{3,8}\b/g);
       if (hits) offenders.push(`${f}: ${hits.join(" ")}`);

@@ -7,7 +7,8 @@
   import { CASES, caseOf, caseState, specHref } from "$lib/cases";
   import { flagReach } from "$lib/core/patterns";
   import type { Diagnostic } from "$lib/core/session.svelte";
-  import type { Flavour, Operation } from "$lib/types";
+  import { OPERATIONS } from "$lib/operations";
+  import type { Flavour } from "$lib/types";
   import EngineShape from "./EngineShape.svelte";
   import InvisibleText from "./InvisibleText.svelte";
 
@@ -24,11 +25,6 @@
     { id: "python", label: "Python re" },
     { id: "go", label: "Go (RE2)" },
     { id: "java", label: "Java" },
-  ];
-  const OPS: { id: Operation; label: string }[] = [
-    { id: "full", label: "Full match" },
-    { id: "search", label: "Search" },
-    { id: "start", label: "Match at start" },
   ];
   const FLAG_NAMES: Record<string, string> = {
     i: "ignore case", m: "multiline", s: "dot matches newline", x: "verbose", u: "Unicode",
@@ -83,7 +79,7 @@
   <fieldset class="field">
     <legend class="label">Operation</legend>
     <div class="segmented">
-      {#each OPS as o (o.id)}
+      {#each OPERATIONS as o (o.id)}
         <label class:on={bench.operation === o.id}><input type="radio" name="operation" value={o.id} checked={bench.operation === o.id} onchange={() => dispatch({ type: "operation", value: o.id })} />{o.label}</label>
       {/each}
     </div>

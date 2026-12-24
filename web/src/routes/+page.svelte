@@ -2,9 +2,12 @@
      the analysis, and what the page shows comes from selectors over both. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { goto } from "$app/navigation";
+  import { base as root } from "$app/paths";
   import { SHIPPED, engine, type EngineId } from "$lib/engines";
   import { Session } from "$lib/core/session.svelte";
   import { disagreeCount, joinNames, lanes as laneSelector, predictedEngines, spectrum, summary as summarySelector, witness as witnessSelector } from "$lib/selectors";
+  import { isFlavour } from "$lib/core/patterns";
   import { baselineOf } from "$lib/state/actions";
   import { LIMITS } from "$lib/state/schema";
   import { BenchStore } from "$lib/state/store.svelte";
@@ -49,6 +52,15 @@
     if (witnessSelector(s, analysis, id) ?? witnessSelector(s, analysis)) drawer = true;
   }
 
+  const openLens = () => goto(`${root}/lens${location.hash}`);
+  /** The product of the two engines on the witness card, following the witness. */
+  function witnessInLens() {
+    const [a, b] = witness?.panes.map((p) => p.engine).filter(isFlavour) ?? [];
+    if (!witness || !a || !b) return;
+    store.dispatch({ type: "lens", value: { mode: "product", engine: a, against: b, input: witness.text } });
+    void openLens();
+  }
+
   let beamsEl: HTMLElement | undefined = $state();
   let centres = $state<number[]>([]);
   let beamsH = $state(0);
@@ -89,10 +101,13 @@
       if (id) store.dispatch({ type: "toggleEngine", engine: id });
     } else if (e.key === "w") {
       openWitness();
+    } else if (e.key === "l") {
+      void openLens();
     }
   }
 </script>
 
+<svelte:head><title>Refract: the Bench</title></svelte:head>
 <svelte:window onkeydown={onkey} />
 
 <main class="bench">
@@ -121,7 +136,7 @@
         {/each}
       </ol>
       {#if analysis.ms !== undefined}<p class="hint timing">Analysed in {analysis.ms} ms in WebAssembly.</p>{/if}
-      <p class="hint">Select a bent beam or a badge that reports a difference to see the witness. Keys: <kbd>/</kbd> regex, <kbd>1</kbd>–<kbd>4</kbd> engines, <kbd>w</kbd> witness, <kbd>Esc</kbd> close.</p>
+      <p class="hint">Select a bent beam or a badge that reports a difference to see the witness. Keys: <kbd>/</kbd> regex, <kbd>1</kbd>–<kbd>4</kbd> engines, <kbd>w</kbd> witness, <kbd>l</kbd> Lens, <kbd>Esc</kbd> close.</p>
       {#if s.regex !== ""}<SpectrumStrip strips={spectrum(s, analysis)} bind:hovered />{/if}
     </section>
   </div>
@@ -129,7 +144,7 @@
 
 {#if witness}
   <WitnessDrawer bind:open={drawer}>
-    <WitnessCard {witness} bench={s} />
+    <WitnessCard {witness} bench={s} onlens={witnessInLens} />
   </WitnessDrawer>
 {/if}
 
