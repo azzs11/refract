@@ -9,9 +9,9 @@
 //! the code-unit classes of their surrogate halves.
 
 use crate::alphabet::Alphabet;
+use crate::automata::{Engine, dfa};
 use crate::budget::Budget;
 use crate::charset::{CharSet, PSEUDO_BASE};
-use crate::deriv;
 use crate::dfa::Dfa;
 use crate::error::Result;
 use crate::regular::Re;
@@ -29,15 +29,15 @@ pub struct UnitDfa {
 }
 
 impl UnitDfa {
-    /// The derivative DFA of a code-unit language.
-    pub fn new(lang: &Re, budget: &Budget) -> Result<UnitDfa> {
+    /// The DFA of a code-unit language, built by `engine`.
+    pub fn new(lang: &Re, engine: Engine, budget: &Budget) -> Result<UnitDfa> {
         // The unit alphabet must span every code unit, surrogates included, even when the
         // pattern never mentions one (otherwise surrogate halves would fall into some class).
         let mut sets = vec![CharSet::units()];
         lang.collect_sets(&mut sets);
         let alpha = Arc::new(Alphabet::new(&sets));
         Ok(UnitDfa {
-            dfa: deriv::to_dfa(lang, &alpha, budget)?,
+            dfa: dfa(lang, &alpha, engine, budget)?,
         })
     }
 

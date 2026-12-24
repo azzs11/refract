@@ -25,6 +25,24 @@ pub struct Regex {
     pub quirks: Quirks,
 }
 
+impl Regex {
+    /// The same regex, matching only from the start of the haystack. Searching with it answers
+    /// "match at start": Python `re.match`, Java `lookingAt()`, a sticky JavaScript regex.
+    pub fn at_start(mut self) -> Regex {
+        let span = Span::new(self.root.span.start, self.root.span.start);
+        let start = Node {
+            kind: NodeKind::Assert(Assertion::TextStart),
+            span,
+        };
+        let whole = self.root.span;
+        self.root = Node {
+            kind: NodeKind::Concat(vec![start, self.root]),
+            span: whole,
+        };
+        self
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Quirks {
     /// V8 with `u`: search also tries positions inside a surrogate pair, where `^ $ \b` are

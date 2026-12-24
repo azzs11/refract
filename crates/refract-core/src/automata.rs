@@ -62,6 +62,15 @@ pub fn shared_dfas(
     langs: &[(&Re, crate::ir::Domain)],
     budget: &Budget,
 ) -> Result<(Arc<Alphabet>, Vec<Dfa>)> {
+    shared_dfas_by(langs, Engine::Derivative, budget)
+}
+
+/// [`shared_dfas`], built by the chosen engine.
+pub fn shared_dfas_by(
+    langs: &[(&Re, crate::ir::Domain)],
+    engine: Engine,
+    budget: &Budget,
+) -> Result<(Arc<Alphabet>, Vec<Dfa>)> {
     use crate::ir::Domain;
     let mut sets = Vec::new();
     let mut units = Vec::new();
@@ -72,7 +81,7 @@ pub fn shared_dfas(
                 units.push(None);
             }
             Domain::Utf16 => {
-                let u = crate::utf16::UnitDfa::new(re, budget)?;
+                let u = crate::utf16::UnitDfa::new(re, engine, budget)?;
                 sets.extend(u.cells());
                 units.push(Some(u));
             }
@@ -83,7 +92,7 @@ pub fn shared_dfas(
     for ((re, _), u) in langs.iter().zip(&units) {
         out.push(match u {
             Some(u) => u.lift(&alphabet),
-            None => crate::deriv::to_dfa(re, &alphabet, budget)?,
+            None => dfa(re, &alphabet, engine, budget)?,
         });
     }
     Ok((alphabet, out))
