@@ -9,7 +9,8 @@ The 85 patterns of `bench/web/corpus.json` (common validation regexes and the Re
 written for Python, full match, one test string, four engines, on chromium 159.0.8154.113. The time is
 what the page reports: every WebAssembly call of one analysis added up (a prediction per engine,
 then each engine compared with JavaScript over all strings). It leaves out the 400 ms pause after
-typing, loading the module, and JavaScript's own run.
+typing, loading the module, and JavaScript's own run. Measured on the UI2 build; UI3 left the
+WebAssembly module and these calls as they were.
 
 | median | p95 | max | target (plan §10) |
 |---|---|---|---|
