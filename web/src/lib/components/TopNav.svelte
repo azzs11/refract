@@ -1,14 +1,23 @@
 <!-- Top bar, 48 px (spec: Bench → Layout): wordmark, page tabs, command palette, Share. -->
 <script lang="ts">
+  import { base } from "$app/paths";
+  import { page } from "$app/state";
+
   let menuOpen = $state(false);
   let shared = $state(false);
   const TABS = [
-    { label: "Bench", href: "./", ready: true },
-    { label: "Lens", href: "", ready: false, when: "UI4" },
-    { label: "Learn", href: "", ready: false, when: "UI5" },
-    { label: "Engines", href: "", ready: false, when: "UI5" },
-    { label: "About", href: "", ready: false, when: "UI5" },
+    { label: "Bench", route: "/" },
+    { label: "Lens", route: "/lens" },
+    { label: "Learn", when: "UI5" },
+    { label: "Engines", when: "UI5" },
+    { label: "About", when: "UI5" },
   ];
+
+  /** Pages share the state in the hash, which changes without this component knowing: a link
+   *  takes the current one along just before it can be used. */
+  function carry(e: Event & { currentTarget: HTMLAnchorElement }) {
+    e.currentTarget.href = e.currentTarget.href.replace(/#.*$/, "") + location.hash;
+  }
 
   async function share() {
     try {
@@ -22,7 +31,7 @@
 </script>
 
 <header class="topbar">
-  <a class="wordmark" href="./" aria-label="Refract, the Bench">
+  <a class="wordmark" href={`${base}/`} onpointerdown={carry} onfocus={carry} aria-label="Refract, the Bench">
     <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false">
       <path class="in" d="M0 12.5 H7" />
       <path class="glass" d="M4 19 L11 4 L18 19 Z" />
@@ -35,8 +44,8 @@
     <ul>
       {#each TABS as t (t.label)}
         <li>
-          {#if t.ready}
-            <a href={t.href} aria-current="page">{t.label}</a>
+          {#if t.route}
+            <a href={base + t.route} aria-current={page.route.id === t.route ? "page" : undefined} onpointerdown={carry} onfocus={carry} onclick={() => (menuOpen = false)}>{t.label}</a>
           {:else}
             <span class="soon" aria-disabled="true" title={`Arrives in ${t.when}`}>{t.label}</span>
           {/if}

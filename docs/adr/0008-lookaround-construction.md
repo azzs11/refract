@@ -20,5 +20,9 @@ Engine quirks that change results are modelled explicitly (Java look-behind wind
 
 **Consequences.** Look-around is exact and confirmed on the real engines (oracle tests).
 Refused, with spans: look-ahead inside an *unbounded* repetition, any look-ahead-type assertion
-inside a look-behind, look-behind inside look-behind. The Thompson engine has no look-behind;
-for those terms the independent check is the direct set-based matcher (`tests/lookbehind_engine.rs`).
+inside a look-behind, look-behind inside look-behind.
+**Since UI4** the Thompson engine has look-behind as well. There it is an ε-edge that is open only
+in some contexts, where a context is the joint state of one small DFA per look-behind; the subset
+construction tracks (subset, context) pairs. Both engines are checked against the direct set-based
+matcher and against each other (`tests/lookbehind_engine.rs`). Fixed points, which a look-ahead
+inside an unbounded repetition needs, remain with the derivative engine alone.

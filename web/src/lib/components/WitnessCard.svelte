@@ -10,7 +10,7 @@
   import EvidenceChip from "./EvidenceChip.svelte";
   import InvisibleText from "./InvisibleText.svelte";
 
-  let { witness, bench }: { witness: Witness; bench: BenchState } = $props();
+  let { witness, bench, onlens }: { witness: Witness; bench: BenchState; onlens: () => void } = $props();
   let copied = $state("");
   // Another witness: nothing of it has been copied yet.
   $effect(() => {
@@ -75,7 +75,7 @@
   <div class="actions">
     <button type="button" class="action" onclick={() => copy("issue", issueText(bench, witness, location.href))}>{copied === "issue" ? "Copied" : "Copy as issue text"}</button>
     <button type="button" class="action" onclick={() => copy("link", location.href)}>{copied === "link" ? "Copied" : "Copy permalink"}</button>
-    <button type="button" class="action" aria-disabled="true" title="Arrives in a later UI phase">Open in Lens</button>
+    <button type="button" class="action" onclick={onlens}>Open in Lens</button>
   </div>
 </article>
 
@@ -99,5 +99,4 @@
   .why a { color: var(--focus); }
   .actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
   .action { min-height: var(--target); padding: 0 var(--s-3); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
-  .action[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }
 </style>

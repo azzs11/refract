@@ -9,6 +9,12 @@ plan §11 and §5.10.
 What the page may claim, and where its answers come from: [ADR-0015](../docs/adr/0015-bench-evidence.md)
 and [ADR-0016](../docs/adr/0016-recordings-and-pyodide.md).
 
+## Since UI4
+
+The Lens (`/lens`) replaces screen 2 below: [ADR-0017](../docs/adr/0017-lens.md). It shares the
+Bench's link; the hash also holds the picture, the two engines and the string that is followed.
+WebAssembly calls: `lens_tree`, `lens_automaton`, `lens_product`.
+
 ## Goals
 
 - A first-time user finds a portability bug in under 60 s (plan §10): paste a regex, pick where it

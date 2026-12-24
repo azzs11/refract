@@ -132,8 +132,9 @@ real engines: **0 contradictions** with the model. The method and its limits are
   analyses any regex as you type. JavaScript runs on the browser's own engine and Python on CPython
   compiled to WebAssembly (Pyodide). Go and Java answer from recordings that CI replays, or are
   predicted by their models and marked *Not confirmed*. Each engine is compared with the baseline
-  over all strings (median 5 ms in WebAssembly; Lighthouse 95/100/100/100:
-  [bench/results/web.md](bench/results/web.md)). The other screens are not rebuilt yet. `cd web && npm ci && npm run dev`.
+  over all strings (median 12 ms in WebAssembly; Lighthouse 94/100/100/100:
+  [bench/results/web.md](bench/results/web.md)). The Lens draws the parse tree, the NFA, the DFA or the product
+  of two engines and walks a string through it. The other screens are not rebuilt yet. `cd web && npm ci && npm run dev`.
 - **`refract check src/`** finds regex literals in Python, JS/TS, Go, Java and Rust files and
   reports patterns the engine rejects, predicted ReDoS, and (`--targets js,go`) meaning changes,
   each with the command that confirms it on the real engine. `--format github` annotates pull
@@ -181,7 +182,8 @@ real engines: **0 contradictions** with the model. The method and its limits are
 | Accepts exactly what each real engine accepts | 100,000 random patterns per engine (Python, JS with 10 flag sets, Go, Java), 0 disagreements, plus ~70–120 hand-probed edge cases each | `tests/{python,js,go,java}_oracle.rs` |
 | Predictions vs the real engines, full match and search, look-around included | 100,000 patterns × up to 16 haystacks per engine, 0 disagreements | same files, `tests/rust_oracle.rs` |
 | Rust parser vs `regex-syntax` | 1,000,000 random patterns, 0 disagreements | `tests/rust_differential.rs` |
-| Look-behind engine vs direct semantics | 100,000 random terms | `tests/lookbehind_engine.rs` |
+| Look-behind: both engines vs direct semantics and each other | 100,000 random terms | `tests/lookbehind_engine.rs` |
+| Lens pictures vs the reference interpreter, every step | 20,000 random pattern pairs | `tests/lens_props.rs` |
 | Derivative vs Thompson, Hopcroft vs Brzozowski | 1,000,000 random terms, identical minimal DFAs | `tests/double_construction.rs` |
 | Witness valid, shortest (brute force ≤ 6), identical across engines | 100,000 random pairs | `tests/equiv_props.rs` |
 | Bugs the oracles caught (all fixed, kept as regressions) | 2 in the Rust parser (plus 1 slow path), 2 in the Python parser, 5 in the oracle runners, 4 in JS/Go/Java parsing and lowering, 1 in the reference interpreter (empty loop iterations keep their captures in CPython and the JDK) | test files, [docs/findings.md](docs/findings.md) |

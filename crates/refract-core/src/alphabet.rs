@@ -185,6 +185,12 @@ impl Alphabet {
         self.intervals.get(i).map_or(0, |&(_, _, id)| id)
     }
 
+    /// The characters of the minterms in `mask`.
+    pub fn set(&self, mask: &BitSet) -> CharSet {
+        mask.iter()
+            .fold(CharSet::empty(), |a, i| a.union(self.class(i)))
+    }
+
     /// The minterms making up `set`. `set` must be one of the sets the alphabet was built from
     /// (or a union of minterms); otherwise the result over-approximates.
     pub fn mask(&self, set: &CharSet) -> BitSet {
