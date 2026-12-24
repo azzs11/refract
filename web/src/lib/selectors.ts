@@ -3,7 +3,7 @@
 import { baselineOf } from "./state/actions";
 import type { BenchState } from "./state/schema";
 import { engine, type EngineId } from "./engines";
-import type { Analysis, EngineResult, Evidence, Lane, TestOutcome, Witness } from "./types";
+import type { Analysis, EnginePane, EngineResult, Evidence, Lane, Span, TestOutcome, Witness } from "./types";
 
 export function joinNames(names: string[]): string {
   if (names.length <= 1) return names.join("");
@@ -44,79 +44,100 @@ function matchSummary(tests: TestOutcome[]): string {
 
 const shortName = (id: EngineId) => engine(id).name.replace(/ \(RE2\)| re$/, "");
 /** The answer comes from a model, not from the engine. */
-const isPredicted = (r: EngineResult) => r.status === "unconfirmed" || (r.status === "error" && r.predicted === true);
+const isPredicted = (r: EngineResult) => r.status === "unconfirmed" || (r.status === "error" && r.version === undefined);
 
-/** Does `id` part from the baseline, on a test string or by rejecting the regex? Null while
- *  either has no answer. */
+/** Both engines ran on a string of their own and differed, although no test string shows it. */
+function shownElsewhere(a: Analysis, id: EngineId) {
+  const r = a.relations[id];
+  return r?.kind === "differs" ? r.shown : undefined;
+}
+
+/** Does `id` part from the baseline, on a string or by rejecting the regex? Null while either
+ *  has no answer. */
 function parts(a: Analysis, base: EngineId, id: EngineId): boolean | null {
   const [x, y] = [resultOf(a, base), resultOf(a, id)];
   const answered = (r: EngineResult) => r.status === "error" || outcomes(r) !== null;
   if (!answered(x) || !answered(y)) return null;
   if (x.status === "error" || y.status === "error") return x.status !== y.status;
-  return disagreements(a, base, id).length > 0;
+  return disagreements(a, base, id).length > 0 || shownElsewhere(a, id) !== undefined;
+}
+
+/** The first test string on which two engines match the same text with different groups. */
+function groupsDiffer(x: TestOutcome[], y: TestOutcome[]): number {
+  return x.findIndex((o, i) => o.groups && y[i]?.groups && JSON.stringify(o.groups) !== JSON.stringify(y[i].groups));
 }
 
 const proof = (crossChecked: boolean): Evidence =>
   crossChecked ? { level: "proved", label: "Proved for all strings" } : { level: "proved", label: "Proved, one construction" };
 
-function answeredLane(s: BenchState, a: Analysis, r: EngineResult & { tests: TestOutcome[] }, base: EngineId): Lane {
+type Answered = EngineResult & { tests: TestOutcome[] };
+
+function answeredLane(a: Analysis, r: Answered, base: EngineId): Lane {
   const id = r.engine;
-  const live = r.status === "done";
-  const results = r.tests.map((t, index) => ({ index, ...t }));
+  const ran = r.status === "done";
   const text = matchSummary(r.tests);
   const lane: Lane = {
     engine: id,
-    state: live ? "same" : "not-confirmed",
-    evidence: r.status === "done" ? r.evidence : undefined,
-    summary: live ? text : `Predicted: ${text.charAt(0).toLowerCase()}${text.slice(1)}`,
-    note: r.status === "done" ? r.note : undefined,
-    results,
+    state: ran ? "same" : "not-confirmed",
+    evidence: ran ? r.evidence : undefined,
+    ran: ran ? r.version : undefined,
+    summary: ran ? text : `Predicted: ${text.charAt(0).toLowerCase()}${text.slice(1)}`,
+    note: r.status === "done" || r.status === "unconfirmed" ? r.note : undefined,
+    hasWitness: false,
   };
   if (id === base) return { ...lane, summary: `Baseline. ${lane.summary}` };
 
   const b = resultOf(a, base);
-  const differs = parts(a, base, id);
   // Until the baseline has an answer, nothing can be said to bend.
   if (b.status === "pending") return { ...lane, state: "pending", evidence: undefined };
-  if (differs === null) return { ...lane, state: "not-confirmed", note: `${shortName(base)} has no answer to compare with` };
-  if (differs) {
-    // Both sides must have run for a difference to be a fact.
-    if (live && !isPredicted(b)) return { ...lane, state: "differs" };
-    const how = b.status === "error" ? `${shortName(base)} rejects the regex` : `unlike ${shortName(base)}`;
-    return { ...lane, state: "not-confirmed", predictedDifference: true, summary: `${lane.summary}, ${how}` };
+  if (parts(a, base, id) === null) return { ...lane, state: "not-confirmed", note: `${shortName(base)} has no answer to compare with` };
+  // Both sides must have run for a difference to be a fact.
+  const bothRan = ran && !isPredicted(b);
+  if (b.status === "error" || disagreements(a, base, id).length > 0) {
+    const hasWitness = b.status !== "error";
+    if (bothRan) return { ...lane, state: "differs", hasWitness };
+    const how = hasWitness ? `unlike ${shortName(base)}` : `${shortName(base)} rejects the regex`;
+    return { ...lane, state: "not-confirmed", hasWitness, predictedDifference: true, summary: `${lane.summary}, ${how}` };
   }
+
+  // No test string tells them apart: what is known about every other string?
   const relation = a.relations[id];
-  if (live && !isPredicted(b)) return lane;
   if (relation === undefined) return { ...lane, state: "pending", evidence: undefined };
+  const n = r.tests.length;
+  const tested: Evidence | undefined = bothRan && n > 0 ? { level: "tested", label: `No difference in ${plural(n, "string")}` } : undefined;
+  const group = bothRan ? groupsDiffer(outcomes(b) ?? [], r.tests) : -1;
+  const note = lane.note ?? (group < 0 ? undefined : `Matches the same text as ${shortName(base)}, but the groups differ on test string ${group + 1}`);
   switch (relation.kind) {
     case "same":
-      return { ...lane, state: "same", evidence: proof(relation.crossChecked) };
+      return { ...lane, state: "same", evidence: proof(relation.crossChecked), note };
     case "bounded":
-      return { ...lane, state: "not-confirmed", evidence: { level: "bounded", label: `Checked up to length ${relation.maxLen}` } };
+      return { ...lane, state: bothRan ? "same" : "not-confirmed", evidence: { level: "bounded", label: `Checked up to length ${relation.maxLen}` }, note };
     case "differs":
-      return { ...lane, state: "not-confirmed", split: relation.witness };
+      if (relation.shown) return { ...lane, state: "differs", evidence: relation.shown.engine.evidence, hasWitness: true, split: { text: relation.witness, shown: true }, note };
+      return { ...lane, state: "not-confirmed", evidence: tested, split: { text: relation.witness, shown: false }, note };
     case "unknown":
-      return { ...lane, state: "not-confirmed", note: lane.note ?? relation.note };
+      return { ...lane, state: tested ? "same" : "not-confirmed", evidence: tested, note: note ?? relation.note };
   }
 }
 
 export function lanes(s: BenchState, a: Analysis): Lane[] {
   const base = baselineOf(s);
   return s.engines.map((id): Lane => {
-    if (s.regex === "") return { engine: id, state: "idle", summary: "Waiting for a regex", results: [] };
+    const lane = { engine: id, hasWitness: false };
+    if (s.regex === "") return { ...lane, state: "idle", summary: "Waiting for a regex" };
     const r = resultOf(a, id);
     switch (r.status) {
       case "pending":
-        return { engine: id, state: "pending", summary: "Checking", results: [] };
+        return { ...lane, state: "pending", summary: "Checking" };
       case "unavailable":
-        return { engine: id, state: "not-confirmed", summary: r.note, results: [] };
+        return { ...lane, state: "not-confirmed", summary: r.note };
       case "error":
-        return { engine: id, state: "error", summary: `${r.predicted ? "Predicted to reject" : "Rejects"} the regex: ${r.reason}`, results: [] };
+        return { ...lane, state: "error", ran: r.version, evidence: r.evidence, summary: `${isPredicted(r) ? "Predicted to reject" : "Rejects"} the regex: ${r.reason}` };
       case "slow":
-        return { engine: id, state: "slow", summary: `Stopped after ${r.ms} ms (budget ${r.budgetMs} ms)`, results: [] };
+        return { ...lane, state: "slow", summary: `Stopped after ${r.ms} ms (budget ${r.budgetMs} ms)` };
       case "unconfirmed":
       case "done":
-        return answeredLane(s, a, r, base ?? id);
+        return answeredLane(a, r, base ?? id);
     }
   });
 }
@@ -144,6 +165,10 @@ export function summary(s: BenchState, a: Analysis): string {
     const agree = answered.length === 1 ? `${name(answered[0]!)} has an answer for every test string` : `${plural(answered.length, "engine")} agree on every test string`;
     sentences.push(differ.length === 0 || base === null ? agree : `${joinNames(differ)} ${differ.length === 1 ? "differs" : "differ"} from ${shortName(base)}`);
   }
+  // Engines that agree on every test string and still differ.
+  const from = baselineOf(s);
+  const elsewhere = from === null ? [] : answered.filter((r) => r.engine !== from && disagreements(a, from, r.engine).length === 0 && shownElsewhere(a, r.engine)).map(name);
+  if (from !== null && elsewhere.length) sentences.push(`${joinNames(elsewhere)} ${elsewhere.length === 1 ? "differs" : "differ"} from ${shortName(from)} on other strings`);
   // A rejection is a disagreement too (the engines disagree on every input).
   if (rejects.length) sentences.push(`${joinNames(rejects)} ${rejects.length === 1 ? "rejects" : "reject"} the regex`);
   const slow = rs.filter((r) => r.status === "slow").map(name);
@@ -163,29 +188,40 @@ export function disagreeCount(s: BenchState, a: Analysis): { disagree: number; o
   return { disagree, of: s.engines.length };
 }
 
-/** The witness card for the first engine that parts from the baseline on a test string. */
+/** The witness card: the first difference between the baseline and `only`, or any engine. */
 export function witness(s: BenchState, a: Analysis, only?: EngineId): Witness | null {
   const base = baselineOf(s);
   if (!base) return null;
+  // The matching side first: it is the surprising one.
+  const order = (panes: EnginePane[]) => panes.sort((x, y) => Number(y.outcome.matched) - Number(x.outcome.matched));
   const candidates = only ? [only] : s.engines.filter((id) => id !== base);
   for (const id of candidates) {
-    const found = disagreements(a, base, id);
-    if (found.length === 0) continue;
     const relation = a.relations[id];
+    const found = disagreements(a, base, id);
+    if (found.length === 0) {
+      const shown = shownElsewhere(a, id);
+      if (relation?.kind !== "differs" || !shown) continue;
+      return {
+        title: `${shortName(id)} and ${shortName(base)} differ on a string you have not tested`,
+        text: relation.witness,
+        shortest: true,
+        why: "",
+        specHref: "",
+        panes: order([{ engine: id, outcome: shown.engine.outcome, ran: shown.engine }, { engine: base, outcome: shown.baseline.outcome, ran: shown.baseline }]),
+      };
+    }
     const length = relation?.kind === "differs" ? [...relation.witness].length : -1;
     // Prefer a test string that is as short as a difference can be.
     const shortest = found.find((i) => [...(s.tests[i] ?? "")].length === length);
     const idx = shortest ?? found[0]!;
     const ex = a.explanations.find((e) => e.test === idx);
-    const pane = (e: EngineId) => {
+    const pane = (e: EngineId): EnginePane => {
       const r = resultOf(a, e);
-      const o = outcomes(r)?.[idx];
-      return { engine: e, matched: o?.matched ?? false, span: o?.span, raw: o?.raw ?? "", predicted: isPredicted(r) };
+      return { engine: e, outcome: outcomes(r)?.[idx] ?? { matched: false }, ran: r.status === "done" ? { version: r.version, evidence: r.evidence } : undefined };
     };
-    // The matching side first: it is the surprising one.
-    const panes = [pane(id), pane(base)].sort((x, y) => Number(y.matched) - Number(x.matched));
+    const panes = order([pane(id), pane(base)]);
     return {
-      title: ex?.title ?? (panes.some((p) => p.predicted) ? "The engines are predicted to differ on this string" : "The engines read this string differently"),
+      title: ex?.title ?? (panes.every((p) => p.ran) ? "The engines read this string differently" : "The engines are predicted to differ on this string"),
       text: s.tests[idx] ?? "",
       shortest: shortest !== undefined,
       why: ex?.why ?? "",
@@ -196,15 +232,26 @@ export function witness(s: BenchState, a: Analysis, only?: EngineId): Witness | 
   return null;
 }
 
-/** Spectrum strip rows (UI3): per test string, each engine's span (null = no match). */
-export function spectrum(s: BenchState, a: Analysis): { test: string; rows: { engine: EngineId; span: [number, number] | null; differs: boolean }[] }[] {
+export interface SpectrumRow {
+  engine: EngineId;
+  /** What the engine did with the test string; a prediction has no span. */
+  outcome: "match" | "no match" | "predicted match" | "predicted no match" | "no answer";
+  span: Span | null;
+  groups: (Span | null)[];
+  differs: boolean;
+}
+
+/** The Spectrum strip: per test string, where each engine matched. */
+export function spectrum(s: BenchState, a: Analysis): { test: string; rows: SpectrumRow[] }[] {
   const base = baselineOf(s);
+  const differ = new Map(s.engines.map((id) => [id, base === null || id === base ? [] : disagreements(a, base, id)]));
   return s.tests.map((test, i) => ({
     test,
     rows: s.engines.map((id) => {
-      const o = outcomes(resultOf(a, id))?.[i];
-      const differs = base !== null && id !== base && disagreements(a, base, id).includes(i);
-      return { engine: id, span: o?.matched ? (o.span ?? null) : null, differs };
+      const r = resultOf(a, id);
+      const o = outcomes(r)?.[i];
+      const outcome = !o ? "no answer" : (`${isPredicted(r) ? "predicted " : ""}${o.matched ? "match" : "no match"}` as const);
+      return { engine: id, outcome, span: o?.span ?? null, groups: o?.groups ?? [], differs: differ.get(id)!.includes(i) };
     }),
   }));
 }

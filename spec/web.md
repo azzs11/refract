@@ -4,6 +4,11 @@ Status: **superseded** by the plan tab "Web app: design and build spec" (summari
 project notes); this file describes the P7 app (Vite + Svelte), which UI0–UI6 replace. Source:
 plan §11 and §5.10.
 
+## Since UI3
+
+What the page may claim, and where its answers come from: [ADR-0015](../docs/adr/0015-bench-evidence.md)
+and [ADR-0016](../docs/adr/0016-recordings-and-pyodide.md).
+
 ## Goals
 
 - A first-time user finds a portability bug in under 60 s (plan §10): paste a regex, pick where it
@@ -35,7 +40,7 @@ plan §11 and §5.10.
    JS; CLI command to confirm on all engines.
 4. **Translate**: verified translation into every other engine (ADR-0013) with its scope, the
    checks, and the coverage strings replayed live for the JavaScript side.
-5. **Spectrum strip** (after spans are reported): your text × engines, match spans. Not built.
+5. **Spectrum strip**: your text × engines, match spans and groups. Built in UI3.
 
 ## Interaction
 

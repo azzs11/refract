@@ -129,8 +129,9 @@ real engines: **0 contradictions** with the model. The method and its limits are
 
 - **Web** (`web/`, the "optics bench"): being rebuilt to the design spec (SvelteKit, light
   theme with per-engine patterns, five evidence levels) one UI phase at a time. The Bench
-  analyses any regex as you type: JavaScript runs on the browser's own engine, Python, Go and Java
-  are predicted by their models and marked *Not confirmed*, and each is compared with the baseline
+  analyses any regex as you type. JavaScript runs on the browser's own engine and Python on CPython
+  compiled to WebAssembly (Pyodide). Go and Java answer from recordings that CI replays, or are
+  predicted by their models and marked *Not confirmed*. Each engine is compared with the baseline
   over all strings (median 5 ms in WebAssembly; Lighthouse 95/100/100/100:
   [bench/results/web.md](bench/results/web.md)). The other screens are not rebuilt yet. `cd web && npm ci && npm run dev`.
 - **`refract check src/`** finds regex literals in Python, JS/TS, Go, Java and Rust files and

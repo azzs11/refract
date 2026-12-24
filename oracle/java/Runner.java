@@ -55,6 +55,11 @@ public class Runner {
             }
             return tb.append("]}").toString();
         }
+        if ("match".equals(op)) {
+            StringJoiner ms = new StringJoiner(",", "{\"id\":" + id + ",\"ok\":true,\"matches\":[", "]}");
+            for (Object input : (List<?>) req.get("inputs")) ms.add(match(p, (String) req.get("mode"), (String) input));
+            return ms.toString();
+        }
         StringBuilder sb = new StringBuilder("{\"id\":" + id + ",\"ok\":true,\"results\":[");
         if (!"compile".equals(op)) {
             List<?> inputs = (List<?>) req.get("inputs");
@@ -65,6 +70,23 @@ public class Runner {
             }
         }
         return sb.append("]}").toString();
+    }
+
+    static String match(Pattern p, String mode, String s) {
+        Matcher m = p.matcher(s);
+        String call = switch (mode) { case "full" -> "matches"; case "start" -> "lookingAt"; default -> "find"; };
+        boolean found = switch (call) { case "matches" -> m.matches(); case "lookingAt" -> m.lookingAt(); default -> m.find(); };
+        StringJoiner groups = new StringJoiner(",", "[", "]");
+        if (found) for (int g = 1; g <= m.groupCount(); g++) groups.add(span(s, m, g));
+        String raw = "Pattern.compile(" + str(p.pattern()) + ").matcher(" + str(s) + ")." + call + "()\n→ " + found
+            + (found ? ", start " + m.start() + ", end " + m.end() : "");
+        return "{\"span\":" + (found ? span(s, m, 0) : "null") + ",\"groups\":" + groups + ",\"raw\":" + str(raw) + "}";
+    }
+
+    /** A group's span in code points (Java counts UTF-16 units), or null if it took no part. */
+    static String span(String s, Matcher m, int group) {
+        if (m.start(group) < 0) return "null";
+        return "[" + s.codePointCount(0, m.start(group)) + "," + s.codePointCount(0, m.end(group)) + "]";
     }
 
     static String str(String s) {

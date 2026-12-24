@@ -2,13 +2,21 @@
      drawn, one pane per engine with the raw engine output, the evidence, why, and actions. -->
 <script lang="ts">
   import { engine } from "$lib/engines";
-  import type { Lane, Witness } from "$lib/types";
+  import { isFlavour } from "$lib/core/patterns";
+  import type { BenchState } from "$lib/state/schema";
+  import { framework, issueText, testCase } from "$lib/testcase";
+  import type { Witness } from "$lib/types";
   import EngineChip from "./EngineChip.svelte";
   import EvidenceChip from "./EvidenceChip.svelte";
   import InvisibleText from "./InvisibleText.svelte";
 
-  let { witness, lanes }: { witness: Witness; lanes: Lane[] } = $props();
+  let { witness, bench }: { witness: Witness; bench: BenchState } = $props();
   let copied = $state("");
+  // Another witness: nothing of it has been copied yet.
+  $effect(() => {
+    void witness;
+    copied = "";
+  });
 
   async function copy(what: string, text: string) {
     try {
@@ -18,7 +26,7 @@
       copied = "";
     }
   }
-  const ACTIONS = ["Copy as test case", "Copy as issue text", "Open in Lens", "Copy permalink"];
+  const groupText = (g: [number, number]) => [...witness.text].slice(g[0], g[1]).join("");
 </script>
 
 <article class="card" aria-labelledby="witness-title">
@@ -31,38 +39,43 @@
   <div class="panes">
     {#each witness.panes as p (p.engine)}
       {@const e = engine(p.engine)}
-      {@const lane = lanes.find((l) => l.engine === p.engine)}
+      {@const o = p.outcome}
       <section class="pane" aria-label={`${e.name} result`}>
-        <header><EngineChip engine={e} version live={lane?.evidence?.level === "confirmed"} /> {#if lane?.evidence}<EvidenceChip evidence={lane.evidence} />{/if}</header>
+        <header><EngineChip engine={e} version={p.ran?.version ?? e.engine} /> {#if p.ran}<EvidenceChip evidence={p.ran.evidence} />{/if}</header>
         <p class="outcome">
-          {#if p.matched && p.span}
-            Matches <code class="span"><InvisibleText text={[...witness.text].slice(p.span[0], p.span[1]).join("")} /></code> at {p.span[0]}–{p.span[1]}
-          {:else if p.matched}
+          {#if o.matched && o.span}
+            Matches <code class="span"><InvisibleText text={[...witness.text].slice(o.span[0], o.span[1]).join("")} /></code> at {o.span[0]}–{o.span[1]}
+          {:else if o.matched}
             Matches
           {:else}
             No match
           {/if}
         </p>
-        {#if p.predicted}
+        {#if o.groups?.length}
+          <ul class="groups">
+            {#each o.groups as g, i (i)}<li>Group {i + 1}: {#if g}<code><InvisibleText text={groupText(g)} /></code> at {g[0]}–{g[1]}{:else}took no part{/if}</li>{/each}
+          </ul>
+        {/if}
+        {#if !p.ran}
           <p class="prediction">Predicted by the model of {e.engine}; the engine has not run.</p>
         {:else}
           <details>
             <summary>Engine output</summary>
-            <pre>{p.raw}</pre>
+            <pre>{o.raw}</pre>
           </details>
+          {#if isFlavour(p.engine)}
+            {@const f = p.engine}
+            <button type="button" class="action" onclick={() => copy(`test-${f}`, testCase(bench, f, witness.text, o))}>{copied === `test-${f}` ? "Copied" : `Copy as ${framework(f)} test`}</button>
+          {/if}
         {/if}
       </section>
     {/each}
   </div>
   {#if witness.why}<p class="why">{witness.why} <a href={witness.specHref} rel="noopener">Spec entry</a></p>{/if}
   <div class="actions">
-    {#each ACTIONS as a (a)}
-      {#if a === "Copy permalink"}
-        <button type="button" class="action" onclick={() => copy(a, location.href)}>{copied === a ? "Copied" : a}</button>
-      {:else}
-        <button type="button" class="action" aria-disabled="true" title="Arrives in a later UI phase">{a}</button>
-      {/if}
-    {/each}
+    <button type="button" class="action" onclick={() => copy("issue", issueText(bench, witness, location.href))}>{copied === "issue" ? "Copied" : "Copy as issue text"}</button>
+    <button type="button" class="action" onclick={() => copy("link", location.href)}>{copied === "link" ? "Copied" : "Copy permalink"}</button>
+    <button type="button" class="action" aria-disabled="true" title="Arrives in a later UI phase">Open in Lens</button>
   </div>
 </article>
 
@@ -77,6 +90,8 @@
   .pane header { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
   .outcome, .prediction { margin: 0; }
   .prediction { color: var(--ink-muted); font-size: var(--text-12); }
+  .groups { margin: 0; padding: 0; list-style: none; font-size: var(--text-12); }
+  .pane .action { justify-self: start; }
   .span { outline: 1.5px solid var(--witness); outline-offset: 1px; border-radius: 2px; padding: 0 2px; }
   details summary { cursor: pointer; color: var(--ink-muted); font-size: var(--text-12); min-height: 24px; }
   pre { margin: var(--s-2) 0 0; padding: var(--s-2); background: var(--paper); border-radius: var(--radius); font-size: var(--text-12); white-space: pre-wrap; }

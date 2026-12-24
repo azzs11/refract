@@ -5,6 +5,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — web app UI3 (real engines)
+- CPython runs in the browser (Pyodide, loaded only when it is needed, no third-party requests),
+  with the runner the oracles use. Its version is shown, and the page says so if it contradicts
+  the model.
+- Recorded answers of the pinned Python, Go and Java images for the examples and 83 common
+  regexes (`npm run record`); CI replays them ([ADR-0016](docs/adr/0016-recordings-and-pyodide.md)).
+- A string that separates two models is run on both engines: *Differs* rests on that run, and a
+  prediction the engines do not confirm is withdrawn.
+- Spectrum strip: where each engine matched, on one grid, with numbered groups. Engines that match
+  the same text with different groups are noted.
+- Thirteen examples behind a picker, each checked against the recordings and V8.
+- Witness drawer: groups, raw engine output, and copying the witness as a pytest, Jest, Go or
+  JUnit test or as issue text.
+- Oracle protocol: `match` requests return spans, groups and the engine's own output.
+
 ### Added — web app UI2 (the core runs on the Bench)
 - Any regex is analysed, in the browser. JavaScript runs on the browser's own engine, in a worker
   that is ended after 2 s. Python, Go and Java are predicted by their models and labelled
