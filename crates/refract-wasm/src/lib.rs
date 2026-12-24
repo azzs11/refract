@@ -411,8 +411,11 @@ mod tests {
         let v = j(relate("js", r"/\d+$/", "go", r"\d+$", "search"));
         assert_eq!(v["relation"], "same", "{v}");
         assert_eq!(v["cross_checked"], true, "{v}");
-        // The second construction has no look-behind, which is what `^` becomes.
         let v = j(relate("js", r"/^\d+$/", "go", r"^\d+$", "search"));
+        assert_eq!(v["cross_checked"], true, "{v}");
+        // A look-ahead in a loop is left to the first construction.
+        let p = "(?:a(?=b)|b)*c";
+        let v = j(relate("python", p, "java", p, "search"));
         assert_eq!(v["relation"], "same", "{v}");
         assert_eq!(v["cross_checked"], false, "{v}");
         let v = j(relate("js", r"/^\d+$/", "python", r"^\d+$", "search"));
