@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [sveltekit()],
+  // The Python worker runs oracle/python/runner.py.
+  server: { fs: { allow: [".."] } },
   worker: { format: "es" },
   build: { target: "es2022" },
   test: { include: ["src/**/*.test.ts"], environment: "node" },

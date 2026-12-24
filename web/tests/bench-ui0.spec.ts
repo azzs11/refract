@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const WIDTHS = [1440, 1024, 390] as const;
-const lane = (page: Page, name: string) => page.getByRole("listitem", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}:`) });
+const lane = (page: Page, name: string) => page.locator("ol.lanes").getByRole("listitem", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}:`) });
 
 async function axe(page: Page, what: string) {
   // @axe-core/playwright's Page type lags @playwright/test's; the object is the same.
@@ -19,14 +19,14 @@ test("the default example: Python and Java match, JavaScript and Go do not", asy
   await page.goto("./");
   await expect(page.locator("p.summary")).toContainText("Python and Java match; JavaScript and Go do not.");
   await expect(page.locator("li.lane")).toHaveCount(4);
-  // Python and Java have not run in this browser, so their difference is only predicted.
-  await expect(lane(page, "Python re")).toContainText("Not confirmed");
-  await expect(lane(page, "Java")).toContainText("Predicted: matches 1 of 1 test string, unlike JavaScript");
+  await expect(lane(page, "Python re")).toContainText("Differs");
+  await expect(lane(page, "Python re")).toContainText("Recorded on CPython 3.15.2");
+  await expect(lane(page, "Java")).toContainText("Recorded on JDK 25.0.5.1");
   await expect(lane(page, "JavaScript")).toContainText("Confirmed live");
   await expect(lane(page, "JavaScript")).toContainText("This browser");
   await expect(lane(page, "Go (RE2)")).toContainText("Same");
   await expect(lane(page, "Go (RE2)")).toContainText("Proved");
-  await expect(page.locator("textarea")).toHaveValue("^\\d+$");
+  await expect(page.locator("#regex")).toHaveValue("^\\d+$");
   await expect(page.getByLabel("Search")).toBeChecked();
   await expect(page.locator(".tests .glyph", { hasText: "↵" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Test string 1", exact: true })).toHaveValue("123\\n");
@@ -34,7 +34,7 @@ test("the default example: Python and Java match, JavaScript and Go do not", asy
 
 test("the witness drawer opens from a badge or w, and closes with Esc", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Not confirmed: show the predicted difference for Python re" }).click();
+  await page.getByRole("button", { name: "Differs: show the witness for Python re" }).click();
   const drawer = page.getByRole("dialog", { name: "Witness" });
   await expect(drawer).toContainText("$ before a final newline");
   await expect(drawer.getByRole("img", { name: "newline" }).first()).toBeVisible();
@@ -42,7 +42,7 @@ test("the witness drawer opens from a badge or w, and closes with Esc", async ({
   await expect(drawer).toContainText("No match");
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
-  await page.getByRole("button", { name: "Not confirmed: show the predicted difference for Java" }).click();
+  await page.getByRole("button", { name: "Differs: show the witness for Java" }).click();
   await expect(drawer).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator("body").click({ position: { x: 5, y: 200 } });
@@ -60,7 +60,7 @@ test("keys: / focuses the regex, 1–4 toggle lanes and their rays", async ({ pa
   await expect(page.locator("li.lane")).toHaveCount(4);
   await page.locator("body").click({ position: { x: 5, y: 200 } });
   await page.keyboard.press("/");
-  await expect(page.locator("textarea")).toBeFocused();
+  await expect(page.locator("#regex")).toBeFocused();
 });
 
 for (const width of WIDTHS) {

@@ -1,17 +1,17 @@
-<!-- Engine name with its shape and pattern swatch; optionally its pinned version, or, for an
-     engine that ran live, where it ran. -->
+<!-- Engine name with its shape and pattern swatch; optionally the version: what ran,
+     else what the model is built from. -->
 <script lang="ts">
   import { engineVars, type Engine } from "$lib/engines";
   import EngineShape from "./EngineShape.svelte";
 
-  let { engine, version = false, live = false, baseline = false }: { engine: Engine; version?: boolean; live?: boolean; baseline?: boolean } = $props();
+  let { engine, version, baseline = false }: { engine: Engine; version?: string; baseline?: boolean } = $props();
 </script>
 
 <span class="chip" class:stacked={version} style={engineVars(engine)}>
   <EngineShape {engine} />
   <span class="text">
     <span class="name">{engine.name}{#if baseline}<span class="star" title="Baseline: bends are measured against this engine" aria-label="baseline"> ★</span>{/if}</span>
-    {#if version}<span class="version">{live ? "This browser" : engine.engine}</span>{/if}
+    {#if version}<span class="version">{version}</span>{/if}
   </span>
 </span>
 

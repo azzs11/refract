@@ -4,6 +4,7 @@
   import { ENGINES, SHIPPED, engineVars } from "$lib/engines";
   import { baselineOf, encodeEscapes, decodeEscapes, type Action } from "$lib/state/actions";
   import { FLAGS, LIMITS, type BenchState } from "$lib/state/schema";
+  import { CASES, caseOf, caseState, specHref } from "$lib/cases";
   import { flagReach } from "$lib/core/patterns";
   import type { Diagnostic } from "$lib/core/session.svelte";
   import type { Flavour, Operation } from "$lib/types";
@@ -47,11 +48,20 @@
     e.preventDefault();
     onrun();
   }
+  const example = $derived(caseOf(bench));
   let importText = $state("");
   let importOpen = $state(false);
 </script>
 
 <section class="inputs" aria-label="Regex and test strings">
+  <label class="field">
+    <span class="label">Example</span>
+    <select value={example ? CASES.indexOf(example) : -1} onchange={(e) => { const c = CASES[Number(e.currentTarget.value)]; if (c) dispatch({ type: "example", value: caseState(c) }); }}>
+      <option value={-1} disabled>Your own regex</option>
+      {#each CASES as c, i (c.title)}<option value={i}>{c.title}</option>{/each}
+    </select>
+  </label>
+  {#if example}<p class="why">{example.why} <a href={specHref(example.spec)} rel="noopener">Spec entry</a></p>{/if}
   <label class="field">
     <span class="label">Written for</span>
     <select value={bench.flavour} onchange={(e) => dispatch({ type: "flavour", value: e.currentTarget.value as Flavour })}>
@@ -146,6 +156,8 @@
   .label { font-size: var(--text-12); font-weight: 500; color: var(--ink-muted); }
   .label-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
   .muted { color: var(--ink-muted); font-weight: 400; }
+  .why { margin: 0; color: var(--ink-muted); font-size: var(--text-12); }
+  .why a { color: var(--focus); }
   .small { font-size: var(--text-12); margin: 0; }
   select, .editor { width: 100%; border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--paper); }
   select { height: var(--target); padding: 0 var(--s-2); }

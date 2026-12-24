@@ -1,12 +1,15 @@
 // Runs the parser and the analysis as the state changes (spec: Bench → Dynamics): the parser
 // 150 ms after the last keystroke, the analysis 400 ms after it or on Enter, and at once for
 // anything that is not typing. A change cancels what is running.
+import { base } from "$app/paths";
+import { recordedRuns } from "../recorded";
 import type { BenchState } from "../state/schema";
 import type { Analysis } from "../types";
 import { analyse, pending } from "./analyse";
 import { Core } from "./api";
 import { live } from "./live";
 import { patternFor, regexRange } from "./patterns";
+import { Python } from "./python";
 
 const PARSE_DELAY_MS = 150;
 const ANALYSE_DELAY_MS = 400;
@@ -32,6 +35,7 @@ export class Session {
 
   #core = new Core();
   #parser = new Core();
+  #python = new Python(() => new URL(`${base}/pyodide/`, location.href).href);
   #last: BenchState | null = null;
   #run = new AbortController();
   #timers: { parse?: ReturnType<typeof setTimeout>; analyse?: ReturnType<typeof setTimeout> } = {};
@@ -59,6 +63,7 @@ export class Session {
 
   dispose() {
     this.#stop();
+    this.#python.dispose();
   }
 
   #stop() {
@@ -77,7 +82,7 @@ export class Session {
     const emit = (a: Analysis) => {
       if (!signal.aborted) this.analysis = a;
     };
-    void analyse(s, { core: this.#core, live }, emit, signal);
+    void analyse(s, { core: this.#core, live, python: this.#python, recorded: recordedRuns }, emit, signal);
   }
 
   async #parse(s: BenchState) {

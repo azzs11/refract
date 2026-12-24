@@ -3,7 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const lane = (page: Page, name: string) => page.getByRole("listitem", { name: new RegExp(`^${name}:`) });
+const lane = (page: Page, name: string) => page.locator("ol.lanes").getByRole("listitem", { name: new RegExp(`^${name}:`) });
 const summary = (page: Page) => page.locator("p.summary");
 const regex = (page: Page) => page.locator("#regex");
 const settled = (page: Page) => expect(page.locator(".timing")).toBeVisible({ timeout: 15_000 });
@@ -16,7 +16,7 @@ test("any regex is analysed, not only the example", async ({ page }) => {
   // \w is Unicode in Python, ASCII in the others.
   await expect(summary(page)).toContainText("Python matches; JavaScript, Go and Java do not.");
   await expect(lane(page, "JavaScript")).toContainText("Confirmed live");
-  await expect(lane(page, "Python re")).toContainText("Not confirmed");
+  await expect(lane(page, "Java")).toContainText("Predicted: no match");
   // No ^ here, so both automaton constructions could prove it.
   await expect(lane(page, "Go \\(RE2\\)")).toContainText("Proved for all strings");
 });
@@ -24,11 +24,11 @@ test("any regex is analysed, not only the example", async ({ page }) => {
 test("a difference the test strings miss is offered as a test string", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("textbox", { name: "Test string 1", exact: true }).fill("123");
-  await expect(summary(page)).toContainText("All 4 engines match.");
-  await expect(lane(page, "Python re")).toContainText("Predicted to differ on");
-  await page.getByRole("button", { name: "Add the string on which Python re is predicted to differ" }).click();
+  await expect(summary(page)).toContainText("All 4 engines match; Python and Java differ from JavaScript on other strings.");
+  await expect(lane(page, "Python re")).toContainText("Differs on ٠");
+  await page.getByRole("button", { name: "Add the string on which Python re differs" }).click();
   await expect(page.getByRole("textbox", { name: "Test string 2", exact: true })).toHaveValue("٠");
-  await expect(lane(page, "Python re")).toContainText("unlike JavaScript");
+  await expect(lane(page, "Python re")).toContainText("Matches 2 of 2 test strings");
   await page.locator("body").click({ position: { x: 5, y: 200 } });
   await page.keyboard.press("w");
   await expect(page.getByRole("dialog", { name: "Witness" })).toContainText("Shortest witness");

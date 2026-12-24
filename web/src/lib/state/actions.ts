@@ -15,6 +15,7 @@ export type Action =
   | { type: "importTests"; text: string }
   | { type: "toggleEngine"; engine: EngineId }
   | { type: "baseline"; engine: EngineId }
+  | { type: "example"; value: Partial<BenchState> }
   | { type: "replace"; state: BenchState };
 
 export function reduce(s: BenchState, a: Action): BenchState {
@@ -50,6 +51,8 @@ export function reduce(s: BenchState, a: Action): BenchState {
     }
     case "baseline":
       return s.engines.includes(a.engine) ? { ...s, baseline: a.engine } : s;
+    case "example":
+      return normalize({ ...s, ...a.value });
     case "replace":
       return normalize(a.state);
   }

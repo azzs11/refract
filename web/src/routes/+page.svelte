@@ -4,13 +4,14 @@
   import { onMount, untrack } from "svelte";
   import { SHIPPED, engine, type EngineId } from "$lib/engines";
   import { Session } from "$lib/core/session.svelte";
-  import { disagreeCount, joinNames, lanes as laneSelector, predictedEngines, summary as summarySelector, witness as witnessSelector } from "$lib/selectors";
+  import { disagreeCount, joinNames, lanes as laneSelector, predictedEngines, spectrum, summary as summarySelector, witness as witnessSelector } from "$lib/selectors";
   import { baselineOf } from "$lib/state/actions";
   import { LIMITS } from "$lib/state/schema";
   import { BenchStore } from "$lib/state/store.svelte";
   import BeamLane from "$lib/components/BeamLane.svelte";
   import InputColumn from "$lib/components/InputColumn.svelte";
   import Prism from "$lib/components/Prism.svelte";
+  import SpectrumStrip from "$lib/components/SpectrumStrip.svelte";
   import WitnessCard from "$lib/components/WitnessCard.svelte";
   import WitnessDrawer from "$lib/components/WitnessDrawer.svelte";
 
@@ -37,6 +38,7 @@
   const base = $derived(baselineOf(s));
   const shown = $derived(SHIPPED.filter((e) => s.engines.includes(e.id)));
 
+  let hovered = $state<EngineId | null>(null);
   let drawer = $state(false);
   let focusEngine = $state<EngineId | undefined>();
   const witness = $derived(witnessSelector(s, analysis, focusEngine) ?? witnessSelector(s, analysis));
@@ -96,8 +98,8 @@
 <main class="bench">
   <h1 class="visually-hidden">Bench</h1>
   <p class="preview" role="note">
-    Everything runs in your browser. JavaScript runs on the browser's own engine; the other
-    engines are predicted by their models and marked <em>Not confirmed</em> until they have run.
+    Nothing you type leaves your browser. JavaScript and Python run in it; answers of Go and Java
+    are recorded for the examples and otherwise predicted, marked <em>Not confirmed</em>.
   </p>
   {#if store.linkError}<p class="link-error" role="alert">{store.linkError}</p>{/if}
   <div class="canvas">
@@ -115,18 +117,19 @@
       </p>
       <ol class="lanes">
         {#each lanes as l (l.engine)}
-          <BeamLane engine={engine(l.engine)} lane={l} baseline={base === l.engine} onwitness={() => openWitness(l.engine)} onsplit={s.tests.length < LIMITS.tests ? (value) => store.dispatch({ type: "addTest", value }) : undefined} />
+          <BeamLane highlighted={hovered === l.engine} onhover={(on) => (hovered = on ? l.engine : null)} engine={engine(l.engine)} lane={l} baseline={base === l.engine} onwitness={() => openWitness(l.engine)} onsplit={s.tests.length < LIMITS.tests ? (value) => store.dispatch({ type: "addTest", value }) : undefined} />
         {/each}
       </ol>
       {#if analysis.ms !== undefined}<p class="hint timing">Analysed in {analysis.ms} ms in WebAssembly.</p>{/if}
       <p class="hint">Select a bent beam or a badge that reports a difference to see the witness. Keys: <kbd>/</kbd> regex, <kbd>1</kbd>–<kbd>4</kbd> engines, <kbd>w</kbd> witness, <kbd>Esc</kbd> close.</p>
+      {#if s.regex !== ""}<SpectrumStrip strips={spectrum(s, analysis)} bind:hovered />{/if}
     </section>
   </div>
 </main>
 
 {#if witness}
   <WitnessDrawer bind:open={drawer}>
-    <WitnessCard {witness} {lanes} />
+    <WitnessCard {witness} bench={s} />
   </WitnessDrawer>
 {/if}
 

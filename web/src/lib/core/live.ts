@@ -1,6 +1,6 @@
 // The browser's own RegExp engine, called the way oracle/node/runner.mjs calls V8. `runLive`
 // runs in a worker (live.worker.ts), because a slow regex can only be stopped by ending it.
-import type { Operation, TestOutcome } from "../types";
+import type { Operation, Span, TestOutcome } from "../types";
 
 export interface LiveRequest {
   regex: string;
@@ -25,6 +25,8 @@ export function runLive({ regex, flags, operation, tests }: LiveRequest): LiveRe
     // Full match: sticky pins the start and a look-ahead checks the end, whatever `m` says.
     if (operation === "full") rx = new RegExp(`(?:${regex})(?![\\s\\S])`, sticky);
     if (operation === "start") rx = new RegExp(regex, sticky);
+    // `d` reports where each group matched and changes nothing else.
+    rx = new RegExp(rx.source, rx.flags.replace("d", "") + "d");
   } catch (e) {
     // V8 repeats the whole regex before the reason.
     const message = (e as Error).message;
@@ -38,9 +40,9 @@ export function runLive({ regex, flags, operation, tests }: LiveRequest): LiveRe
       const call = `${rx}.exec(${JSON.stringify(t)})`;
       if (!m) return { matched: false, raw: `${call}\n→ null` };
       // RegExp counts UTF-16 units; the page counts characters.
-      const start = [...t.slice(0, m.index)].length;
-      const end = start + [...m[0]].length;
-      return { matched: true, span: [start, end], raw: `${call}\n→ ${JSON.stringify([...m].map((g) => g ?? null))}, index ${m.index}` };
+      const at = (unit: number) => [...t.slice(0, unit)].length;
+      const [span, ...groups] = [...m.indices!].map((s): Span | null => (s ? [at(s[0]), at(s[1])] : null));
+      return { matched: true, span: span!, ...(groups.length > 0 && { groups }), raw: `${call}\n→ ${JSON.stringify([...m].map((g) => g ?? null))}, index ${m.index}` };
     }),
   };
 }
