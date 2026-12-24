@@ -35,6 +35,13 @@ within its timeout (Docker: `docker kill` on the named container) and starts a f
 JavaScript times full matches as `^(?:p)$` without `m` (a look-ahead wrapper would disable V8's
 linear fallback).
 
+Match request (recordings for the web app, and Python in the browser): `{"id": 10, "op": "match",
+"mode": "full"|"search"|"start", "pattern": …, "inputs": […]}` → `{"id": 10, "ok": true, "matches":
+[{"span": [0, 3], "groups": [[0, 1], null], "raw": "…"}]}`, one per input. Offsets count code
+points. `span` is null for no match, a group is null when it took no part, and `raw` is the call
+and what the engine returned. `start` (the match begins at index 0) is `re.match`, `lookingAt()`
+and, in Go, a `\A` before the pattern. The Node runner has no `match`: the browser runs JavaScript.
+
 ## Operations per engine
 
 | Engine | `full` | `search` |

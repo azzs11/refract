@@ -26,10 +26,23 @@ def handle(req):
             run(s)
             times.append(time.perf_counter_ns() - t0)
         return {"id": req["id"], "ok": True, "times": times}
+    if op == "match":
+        name = {"full": "fullmatch", "search": "search", "start": "match"}[req.get("mode", "full")]
+        return {"id": req["id"], "ok": True, "matches": [match(rx, name, s) for s in req.get("inputs", [])]}
     if op == "compile":
         return {"id": req["id"], "ok": True, "results": []}
     run = rx.fullmatch if op == "full" else rx.search
     return {"id": req["id"], "ok": True, "results": [run(s) is not None for s in req.get("inputs", [])]}
+
+
+def match(rx, name, s):
+    m = getattr(rx, name)(s)
+    groups = [m.span(i) for i in range(1, rx.groups + 1)] if m else []
+    return {
+        "span": m.span() if m else None,
+        "groups": [g if g != (-1, -1) else None for g in groups],
+        "raw": f"re.{name}({rx.pattern!r}, {s!r})\n→ {m!r}",
+    }
 
 
 def main():
