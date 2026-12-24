@@ -1,4 +1,4 @@
-# Web app benchmark (UI4)
+# Web app benchmark (UI5)
 
 From `bench/results/web.json` and `bench/results/lighthouse.json`; rerun with the commands in
 [bench/web/README.md](../web/README.md).
@@ -18,6 +18,9 @@ UI4 repeats the proofs of patterns with `^` too.
 |---|---|---|---|
 | 12 ms | 17 ms | 47 ms | median < 50 ms, p95 < 500 ms |
 
+These are the figures of the UI4 build. UI5 does not change the analysis; measured in turn, the two
+builds were within 1 ms of each other.
+
 The P7 app's figures (median 12 ms) measured something else: five engines, compared but not run
 on a test string.
 
@@ -27,7 +30,11 @@ on a test string.
 |---|---|---|---|---|---|---|---|---|---|
 | Bench | 94 | 100 | 100 | 100 | 2.5 s | 2.6 s | 0 ms | 0 | 2.5 s |
 | Lens | 94 | 100 | 100 | 100 | 2.5 s | 2.6 s | 0 ms | 0.016 | 2.5 s |
+| Learn | 95 | 100 | 100 | 100 | 2.3 s | 2.4 s | 0 ms | 0 | 2.3 s |
+| The tour | 93 | 100 | 100 | 100 | 2.5 s | 2.6 s | 0 ms | 0.045 | 2.5 s |
+| Engines | 96 | 100 | 100 | 100 | 2.3 s | 2.3 s | 0 ms | 0.014 | 2.3 s |
+| About | 95 | 100 | 100 | 100 | 2.2 s | 2.4 s | 0 ms | 0.001 | 2.2 s |
 
-On the same busy machine. Performance was 99 in the P7 app: the stylesheets now block the first
-paint, which is left for the polish phase. The Lens loads the layout engine (ELK) after that, in a
-worker.
+On the same busy machine. Performance was 99 in the P7 app. Since UI5 the styles are part of each
+page and small scripts are merged, so that the first paint waits for fewer requests; the rest is
+left for the polish phase. The Lens loads the layout engine (ELK) after that, in a worker.

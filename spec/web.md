@@ -15,6 +15,12 @@ The Lens (`/lens`) replaces screen 2 below: [ADR-0017](../docs/adr/0017-lens.md)
 Bench's link; the hash also holds the picture, the two engines and the string that is followed.
 WebAssembly calls: `lens_tree`, `lens_automaton`, `lens_product`.
 
+## Since UI5
+
+`/learn` with the first tour, `/engines` and `/about`: [ADR-0018](../docs/adr/0018-learn-and-engines.md).
+The table on `/engines` is asked of the engines with [constructs.json](constructs.json); the notes
+below it are the "Semantics profile" tables of [flavours/](flavours).
+
 ## Goals
 
 - A first-time user finds a portability bug in under 60 s (plan §10): paste a regex, pick where it
