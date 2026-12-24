@@ -124,6 +124,16 @@ pub struct Nfa {
     contexts: Arc<Contexts>,
 }
 
+/// What an edge of an [`Nfa`] asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Label {
+    Eps,
+    /// Nothing is read, but the context must be one of these.
+    Guard(BitSet),
+    /// One character of these minterms.
+    Read(BitSet),
+}
+
 /// A complete DFA with one start state per context.
 struct Entries {
     starts: Vec<usize>,
@@ -373,6 +383,64 @@ impl Nfa {
 
     pub fn is_empty(&self) -> bool {
         self.states.is_empty()
+    }
+
+    pub(crate) fn start(&self) -> usize {
+        self.start
+    }
+
+    pub(crate) fn accept(&self) -> usize {
+        self.accept
+    }
+
+    /// Every edge as `(from, label, to)`.
+    pub(crate) fn edges(&self) -> Vec<(usize, Label, usize)> {
+        let mut out = Vec::new();
+        for (q, s) in self.states.iter().enumerate() {
+            out.extend(s.eps.iter().map(|&t| (q, Label::Eps, t)));
+            let guard = |g: &Guard| (q, Label::Guard(g.contexts.clone()), g.to);
+            out.extend(s.guards.iter().map(guard));
+            let read = |(m, t): &(BitSet, usize)| (q, Label::Read(m.clone()), *t);
+            out.extend(s.edges.iter().map(read));
+        }
+        out
+    }
+
+    /// Contexts as conditions on the input read so far. One alternative must apply, and all of
+    /// it: `(body, true)` says that input ends with `body`, `(body, false)` that it does not.
+    pub(crate) fn conditions(&self, contexts: &BitSet) -> Vec<Vec<(Re, bool)>> {
+        let cx = &self.contexts;
+        for (i, (sub, _)) in cx.behinds.iter().enumerate() {
+            for holds in [true, false] {
+                if cx.holding(i, !holds) == *contexts {
+                    return vec![vec![(sub.clone(), holds)]];
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for c in contexts.iter() {
+            let holds =
+                |(i, (sub, d)): (usize, &(Re, Dfa))| (sub.clone(), d.accepting[cx.states[c][i]]);
+            let all: Vec<(Re, bool)> = cx.behinds.iter().enumerate().map(holds).collect();
+            if !out.contains(&all) {
+                out.push(all);
+            }
+        }
+        out
+    }
+
+    /// The states the NFA can be in, and the context, before the input and after each of its
+    /// minterms.
+    pub(crate) fn trace(&self, input: &[usize]) -> Vec<(Vec<usize>, usize)> {
+        let mut now = vec![self.start];
+        self.closure(&mut now, 0);
+        let mut out = vec![(now, 0)];
+        for &c in input {
+            let (from, ctx) = &out[out.len() - 1];
+            let ctx = self.contexts.next[ctx * self.k + c];
+            out.push((self.step(from, c, ctx), ctx));
+        }
+        out
     }
 
     /// The states after reading minterm `c` in any of `from`, where `ctx` is the context after
