@@ -5,6 +5,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — web app UI2 (the core runs on the Bench)
+- Any regex is analysed, in the browser. JavaScript runs on the browser's own engine, in a worker
+  that is ended after 2 s. Python, Go and Java are predicted by their models and labelled
+  *Not confirmed*: *Differs* is only said when both engines have run.
+- Each engine is compared with the baseline over all strings, not only the test strings: *Same*
+  needs a proof, and a difference the test strings miss is shown with a shortest string that can
+  be added to them. This corrected the example: Python's `\d` matches digits such as `٠`, so
+  Python and Java are not the same there, as the fixed results had said.
+- If the browser contradicts the model of V8, the page says so and claims nothing further.
+- The regex is parsed as you type and errors are marked in place. Enter runs at once; an edit
+  cancels the running analysis.
+- "Match at start" in the core (`Regex::at_start`), checked against V8's sticky flag on random
+  patterns. Flags `i m s` reach every engine and `x` Python and Java; others stay with their own.
+- `cross_check_equivalence`: a proof repeated by the second automaton construction
+  ([ADR-0015](docs/adr/0015-bench-evidence.md)). wasm: `predict` and `relate`.
+
+### Removed
+- The P7 page's unused worker calls (`refract`, `dfa`, `redos`, `translate`) from `web/`; the
+  WebAssembly functions stay for the later screens.
+
 ### Added — web app UI1 (state and selectors)
 - One store (`src/lib/state`): the URL hash is the source of truth (`#s=1.<base64url(deflate)>`,
   fields equal to the default left out, the default state is a clean URL). Bad or newer links are

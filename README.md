@@ -128,11 +128,11 @@ real engines: **0 contradictions** with the model. The method and its limits are
 ## Web app, CI, editor, assistant
 
 - **Web** (`web/`, the "optics bench"): being rebuilt to the design spec (SvelteKit, light
-  theme with per-engine patterns, five evidence levels) one UI phase at a time. **UI0** is in:
-  the Bench layout with the default example `^\d+$` on `"123\n"` (Python and Java match;
-  JavaScript and Go do not), checked on the real engines but fixed; live analysis returns in UI2.
-  The P7 app's measurements (WASM refraction median 12 ms; Lighthouse 99/100/100/100) are in
-  [bench/results/web.md](bench/results/web.md). `cd web && npm ci && npm run dev`.
+  theme with per-engine patterns, five evidence levels) one UI phase at a time. The Bench
+  analyses any regex as you type: JavaScript runs on the browser's own engine, Python, Go and Java
+  are predicted by their models and marked *Not confirmed*, and each is compared with the baseline
+  over all strings (median 5 ms in WebAssembly; Lighthouse 95/100/100/100:
+  [bench/results/web.md](bench/results/web.md)). The other screens are not rebuilt yet. `cd web && npm ci && npm run dev`.
 - **`refract check src/`** finds regex literals in Python, JS/TS, Go, Java and Rust files and
   reports patterns the engine rejects, predicted ReDoS, and (`--targets js,go`) meaning changes,
   each with the command that confirms it on the real engine. `--format github` annotates pull
@@ -213,7 +213,7 @@ crates/refract-core   parsers, IR, char-set algebra, derivative + Thompson engin
 crates/refract-cli    the `refract` binary (parse, dfa, equiv, refract, redos, translate, tests, check, mcp, flavors)
 crates/refract-oracle real-engine harness (JSON lines, native or pinned Docker)
 crates/refract-wasm   WebAssembly bindings for the web app
-web/                  the optics bench (Vite + Svelte, Playwright + axe tests)
+web/                  the optics bench (SvelteKit, Playwright + axe tests)
 integrations/         GitHub Action, VS Code extension
 oracle/               one runner + Dockerfile per engine
 tools/                table generators that run inside each engine
