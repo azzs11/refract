@@ -81,7 +81,9 @@ would write in the other engines; every difference and rejection replayed
 
 - **Front-end fidelity.** A parser that accepts what the engine accepts can still resolve a
   construct differently; mitigated by semantic property tests against each engine (random
-  patterns × haystacks) and by replaying every reported difference. Untested corners remain.
+  patterns × haystacks) and by replaying every reported difference. Untested corners remain,
+  and one gap is known: Java look-behinds that pass characters outside the BMP
+  ([spec/flavours/java.md](../spec/flavours/java.md)).
 - **Corpus.** The census corpus is library code from five ecosystems, skewed to JavaScript (npm);
   it is not a random sample of all code, and test code is excluded.
 - **Porting assumption.** "Same text in another engine" is one way to port; flags passed

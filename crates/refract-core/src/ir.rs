@@ -100,7 +100,8 @@ pub struct Look {
     pub negated: bool,
     /// Java only: the look-behind tries start positions `[i - max, i - min]` from its compile-time
     /// length estimate (`TreeInfo`), so its body is restricted to lengths in `min..=max` (`None`
-    /// = unbounded). An empty window (`max < min`, after Java's int overflow) never matches.
+    /// = unbounded). An empty window never matches (it can
+    /// come out of an int overflow in the JDK).
     pub window: Option<(u32, Option<u32>)>,
     pub window_empty: bool,
 }
