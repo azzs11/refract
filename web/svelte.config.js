@@ -9,5 +9,7 @@ export default {
     adapter: adapter({ pages: "dist", assets: "dist", strict: true }),
     // Relative asset paths: the site works under any base path (e.g. /refract/ on Pages).
     paths: { relative: true },
+    // The styles of a page are part of it, so that no request stands before the first paint.
+    inlineStyleThreshold: 32 * 1024,
   },
 };

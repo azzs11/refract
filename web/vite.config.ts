@@ -6,6 +6,7 @@ export default defineConfig({
   // The Python worker runs oracle/python/runner.py.
   server: { fs: { allow: [".."] } },
   worker: { format: "es" },
-  build: { target: "es2022" },
+  // Pages share many small modules: without this each would be a request of its own.
+  build: { target: "es2022", rollupOptions: { output: { experimentalMinChunkSize: 20_000 } } },
   test: { include: ["src/**/*.test.ts"], environment: "node" },
 });
