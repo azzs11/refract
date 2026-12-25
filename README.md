@@ -129,9 +129,9 @@ real engines: **0 contradictions** with the model. The method and its limits are
 
 - **Web** (`web/`, the "optics bench"; SvelteKit, light theme with per-engine patterns,
   five evidence levels). The Bench
-  analyses any regex as you type. JavaScript runs on the browser's own engine and Python on CPython
-  compiled to WebAssembly (Pyodide). Go and Java answer from recordings that CI replays, or are
-  predicted by their models and marked *Not confirmed*. Each engine is compared with the baseline
+  analyses any regex as you type. JavaScript runs on the browser's own engine, Python on CPython and
+  Rust on the real `regex` crate, both compiled to WebAssembly. Go and Java answer from recordings
+  that CI replays, or are predicted by their models and marked *Not confirmed*. Each engine is compared with the baseline
   over all strings (median 12 ms in WebAssembly; Lighthouse 96/100/100/100:
   [bench/results/web.md](bench/results/web.md)). The Lens draws the parse tree, the NFA, the DFA or the product
   of two engines and walks a string through it. The Stress page shows how the time of a match grows with the text

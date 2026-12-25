@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — Rust in the web app
+- Rust is on the Bench, the Lens, the Stress page and the Engines page. The real `regex` crate runs in
+  the browser (about 350 KB, fetched when it is needed), and CI replays its recordings
+  ([ADR-0021](docs/adr/0021-rust-on-the-bench.md)).
+- "Copy as test case" writes a Rust test.
+
 ### Added — web app, Stress page
 - `/stress`: how the time of a match grows with the text on each engine, the predicted class, the string
   that makes it slow, and a rewrite if one is proved. Six examples have curves recorded on the pinned
