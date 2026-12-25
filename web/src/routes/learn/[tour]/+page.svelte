@@ -7,7 +7,7 @@
   import { BenchStore } from "$lib/state/store.svelte";
 
   let { data } = $props();
-  const store = new BenchStore();
+  const store = new BenchStore(data.tour.steps[0]!.state);
   let at = $state(0);
   onMount(() => {
     const disconnect = store.connect(window);

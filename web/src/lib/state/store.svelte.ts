@@ -5,11 +5,15 @@ import { decodeHash, encodeHash } from "./hash";
 import { DEFAULT_STATE, normalize, type BenchState } from "./schema";
 
 export class BenchStore {
-  state = $state<BenchState>(normalize(DEFAULT_STATE));
+  state: BenchState;
   /** Why the current link could not be used as given; null when it was fine. */
   linkError = $state<string | null>(null);
-  /** The state is the link's. Until then it is the default, as on the prerendered page. */
+  /** The state is the link's. Until then it is the first one, as on the prerendered page. */
   connected = $state(false);
+
+  constructor(first: BenchState = DEFAULT_STATE) {
+    this.state = $state(normalize(first));
+  }
 
   /** Starts syncing with `window.location`. Returns the function that stops it. */
   connect(win: Window): () => void {
