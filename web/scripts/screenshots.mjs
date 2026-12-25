@@ -23,6 +23,10 @@ await withPreview(PORT, async (url) => {
     await page.locator("svg .node").first().waitFor();
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: `${images}lens.png` });
+    await page.goto(`${url}stress`);
+    await page.getByLabel("Example").selectOption({ label: "Words with optional spaces" });
+    await page.locator(".chart .line").nth(3).waitFor();
+    await page.screenshot({ path: `${images}stress.png` });
   } finally {
     await browser.close();
   }

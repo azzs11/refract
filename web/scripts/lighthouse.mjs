@@ -9,7 +9,7 @@ import lighthouse from "lighthouse";
 import { withPreview } from "./preview.mjs";
 
 const BUDGET = { performance: 95, accessibility: 95 };
-const PAGES = { bench: "", lens: "lens", learn: "learn/", tour: "learn/dollar/", engines: "engines", about: "about" };
+const PAGES = { bench: "", lens: "lens", stress: "stress", learn: "learn/", tour: "learn/dollar/", engines: "engines", about: "about" };
 const METRICS = ["first-contentful-paint", "largest-contentful-paint", "total-blocking-time", "cumulative-layout-shift", "speed-index"];
 const PORT = 4174;
 const DEBUG_PORT = 9333;

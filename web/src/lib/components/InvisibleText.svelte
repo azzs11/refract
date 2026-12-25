@@ -2,7 +2,7 @@
      arrow, non-breaking space as a boxed dot; other controls as U+XXXX. Glyphs are an overlay
      style, not font-dependent, and carry a spoken name. -->
 <script lang="ts">
-  let { text }: { text: string } = $props();
+  let { text, spaces = false }: { text: string; /** Draw plain spaces too, where nothing else shows that they are there. */ spaces?: boolean } = $props();
 
   type Piece = { kind: "text"; value: string } | { kind: "glyph"; glyph: string; name: string };
 
@@ -21,7 +21,7 @@
   const pieces = $derived.by(() => {
     const out: Piece[] = [];
     for (const ch of text) {
-      const known = NAMES[ch];
+      const known: [string, string] | undefined = spaces && ch === " " ? ["␣", "space"] : NAMES[ch];
       const cp = ch.codePointAt(0) ?? 0;
       if (known) out.push({ kind: "glyph", glyph: known[0], name: known[1] });
       else if (cp < 0x20 || cp === 0x7f)

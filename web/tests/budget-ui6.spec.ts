@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const PAGES = ["", "lens", "learn", "learn/dollar", "engines", "about"];
+const PAGES = ["", "lens", "stress", "learn", "learn/dollar", "engines", "about"];
 
 for (const path of PAGES) {
   test(`/${path}: first load`, async ({ page }) => {

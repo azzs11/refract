@@ -3,7 +3,7 @@
 // key does what the sheet says.
 import { onMount } from "svelte";
 
-export type Group = "Go to" | "Bench" | "Lens" | "Examples" | "Help";
+export type Group = "Go to" | "Bench" | "Lens" | "Stress" | "Examples" | "Help";
 
 export interface Command {
   id: string;
