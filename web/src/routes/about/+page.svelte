@@ -51,7 +51,7 @@
   </ul>
 
   <h2>Privacy</h2>
-  <p>Nothing you type leaves your browser. The analysis, JavaScript, Python and Rust run in it; the answers of Go and Java were recorded beforehand. There are no analytics, no cookies and no requests to other sites. A link you share holds your regex and your test strings in the part after <code>#</code>, which browsers do not send to a server.</p>
+  <p>Nothing you type leaves your browser. The analysis, JavaScript, Python and Rust run in it; the answers of Go, Java and PCRE2 were recorded beforehand. There are no analytics, no cookies and no requests to other sites. A link you share holds your regex and your test strings in the part after <code>#</code>, which browsers do not send to a server.</p>
 
   <h2>Reading</h2>
   <ul>

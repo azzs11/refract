@@ -8,11 +8,11 @@ import type { CorePattern } from "./api";
 
 /** Flags with the same meaning in several flavours. Any other flag stays with its own. */
 const SHARED: Record<string, readonly Flavour[]> = {
-  i: ["js", "python", "go", "java", "rust"],
-  m: ["js", "python", "go", "java", "rust"],
-  s: ["js", "python", "go", "java", "rust"],
-  x: ["python", "java", "rust"],
-  U: ["go", "rust"],
+  i: ["js", "python", "go", "java", "pcre2", "rust"],
+  m: ["js", "python", "go", "java", "pcre2", "rust"],
+  s: ["js", "python", "go", "java", "pcre2", "rust"],
+  x: ["python", "java", "pcre2", "rust"],
+  U: ["go", "pcre2", "rust"],
 };
 
 /** The flavours a flag of `source` applies to. */

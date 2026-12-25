@@ -4,25 +4,25 @@ about: A check for digits that lets a newline through in some languages and not 
 steps:
   - part: tests
     state: { regex: '^[0-9]+$', tests: ["123\n"] }
-    matches: [python, java]
+    matches: [python, java, pcre2]
     try:
       label: Remove the newline
       state: { regex: '^[0-9]+$', tests: ["123"] }
-      matches: [js, python, go, java, rust]
+      matches: [js, python, go, java, pcre2, rust]
   - part: lanes
     state: { regex: '^[0-9]+$', tests: ["123\n"] }
-    matches: [python, java]
+    matches: [python, java, pcre2]
     try:
       label: Put a letter after the newline
       state: { regex: '^[0-9]+$', tests: ["123\nx"] }
       matches: []
   - part: spectrum
     state: { regex: '^[0-9]+$', tests: ["123\n"] }
-    matches: [python, java]
+    matches: [python, java, pcre2]
     try:
       label: Capture the digits
       state: { regex: '^([0-9]+)$', tests: ["123\n"] }
-      matches: [python, java]
+      matches: [python, java, pcre2]
   - part: tests
     state: { regex: '^[0-9]+$', tests: ["123\n\n"] }
     matches: []
@@ -32,7 +32,7 @@ steps:
       matches: [java]
   - part: flags
     state: { regex: '^[0-9]+$', flags: m, tests: ["123\nabc"] }
-    matches: [js, python, go, java, rust]
+    matches: [js, python, go, java, pcre2, rust]
     try:
       label: Switch the flag off
       state: { regex: '^[0-9]+$', tests: ["123\nabc"] }
@@ -57,7 +57,7 @@ The regex `^[0-9]+$` looks like a check for digits and nothing else. The test st
 </Step>
 <Step>
 
-Python and Java let the string through, JavaScript, Go and Rust do not. In Python and Java `$` also matches just before a newline that ends the text; in the others it matches only at the very end.
+Python, Java and PCRE2 let the string through, JavaScript, Go and Rust do not. In the first three `$` also matches just before a newline that ends the text; in the others it matches only at the very end.
 
 </Step>
 <Step>
@@ -67,7 +67,7 @@ Here is what was matched: the three digits, but not the newline. The check passe
 </Step>
 <Step>
 
-`$` forgives one line ending, not two, so here no engine matches. What counts as a line ending differs as well: for Python only the newline, for Java also a carriage return and a few others.
+`$` forgives one line ending, not two, so here no engine matches. What counts as a line ending differs as well: for Python and PCRE2 only the newline, for Java also a carriage return and a few others.
 
 </Step>
 <Step>
@@ -77,6 +77,6 @@ With the multiline flag `m`, `$` matches at the end of every line. Now all engin
 </Step>
 <Step>
 
-To check a whole string, ask for a full match and leave the anchors out: `re.fullmatch` in Python, `matches()` in Java, `\A(?:…)\z` in Go and Rust, `^(?:…)$` in JavaScript. The lanes now say Proved: the engines agree on every string, not only on this one.
+To check a whole string, ask for a full match and leave the anchors out: `re.fullmatch` in Python, `matches()` in Java, `\A(?:…)\z` in Go, PCRE2 and Rust, `^(?:…)$` in JavaScript. The lanes now say Proved: the engines agree on every string, not only on this one.
 
 </Step>

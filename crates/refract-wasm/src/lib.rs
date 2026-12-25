@@ -15,11 +15,12 @@ use std::time::Duration;
 use wasm_bindgen::prelude::*;
 
 /// The flavours with a front-end, in display order.
-pub const FLAVORS: [Flavor; 5] = [
+pub const FLAVORS: [Flavor; 6] = [
     Flavor::JavaScript,
     Flavor::Python,
     Flavor::Go,
     Flavor::Java,
+    Flavor::Pcre2,
     Flavor::Rust,
 ];
 

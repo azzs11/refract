@@ -16,10 +16,10 @@ import { createServer } from "vite";
 
 const FILE = new URL("../src/lib/recorded/recordings.json", import.meta.url);
 const SUPPORT = new URL("../src/lib/recorded/support.json", import.meta.url);
-const ENGINES = ["python", "go", "java", "rust"];
+const ENGINES = ["python", "go", "java", "pcre2", "rust"];
 const OPERATIONS = ["search", "full", "start"];
 /** How engines.ts writes what the runner reports. */
-const VERSION = { js: (v) => `V8 ${v.split(".").slice(0, 2).join(".")}`, python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}`, rust: (v) => `regex ${v}` };
+const VERSION = { js: (v) => `V8 ${v.split(".").slice(0, 2).join(".")}`, python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}`, pcre2: (v) => `PCRE2 ${v}`, rust: (v) => `regex ${v}` };
 
 /** The command that runs an engine. Rust's is a crate, so it needs no image. */
 const COMMAND = (engine) => engine === "rust" ? [fileURLToPath(new URL("../../target/release/rust-runner", import.meta.url)), []] : ["docker", ["run", "-i", "--rm", `refract-oracle-${engine === "js" ? "node" : engine}`]];

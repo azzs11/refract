@@ -10,7 +10,8 @@ export interface Recordings {
   entries: [engine: RecordedEngine, operation: Operation, pattern: string, recording: Recording][];
 }
 
-export const isRecordedEngine = (id: string): id is RecordedEngine => id === "python" || id === "go" || id === "java" || id === "rust";
+const RECORDED: readonly string[] = ["python", "go", "java", "pcre2", "rust"] satisfies RecordedEngine[];
+export const isRecordedEngine = (id: string): id is RecordedEngine => RECORDED.includes(id);
 
 export class RecordedRuns {
   #entries: Map<string, Recording>;

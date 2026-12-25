@@ -61,6 +61,7 @@ export const FLAGS: Record<Flavour, readonly string[]> = {
   python: ["i", "m", "s", "x", "a"],
   go: ["i", "m", "s", "U"],
   java: ["i", "m", "s", "x", "u", "d"],
+  pcre2: ["i", "m", "s", "x", "U", "n", "J", "a"],
   rust: ["i", "m", "s", "x", "U", "R"],
 };
 

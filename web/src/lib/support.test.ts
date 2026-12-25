@@ -26,9 +26,9 @@ describe("the table", () => {
     for (const c of asked) for (const e of SHIPPED) expect(() => cell(c, e.id as Flavour, answered)).not.toThrow();
   });
   it("tells a construct from a regex that is only accepted", () => {
-    expect(row("a\\Z")).toEqual(["other", "other", "rejected", "yes", "rejected"]);
-    expect(row("^[[a-z]&&[^b]]$")).toEqual(["with v", "other", "other", "yes", "yes"]);
-    expect(row("(?<=a)b")).toEqual(["yes", "yes", "rejected", "yes", "rejected"]);
+    expect(row("a\\Z")).toEqual(["other", "other", "rejected", "yes", "yes", "rejected"]);
+    expect(row("^[[a-z]&&[^b]]$")).toEqual(["with v", "other", "other", "yes", "other", "yes"]);
+    expect(row("(?<=a)b")).toEqual(["yes", "yes", "rejected", "yes", "yes", "rejected"]);
   });
   it("every construct is asked with a string that matches and one that does not", () => {
     for (const c of asked) expect([c.name, c.matches.length > 0, c.rejects.length > 0]).toEqual([c.name, true, true]);
@@ -49,7 +49,7 @@ describe("the models", () => {
 });
 
 describe("the semantics tables of the specs", () => {
-  it.each(["javascript", "python", "go", "java"])("%s", (file) => {
+  it.each(["javascript", "python", "go", "java", "pcre2", "rust"])("%s", (file) => {
     const rows = profile(spec(file));
     expect(rows.length).toBeGreaterThanOrEqual(6);
     // All of the marks are understood, and nothing in it needs the plan to be read.

@@ -59,10 +59,10 @@ describe("actions", () => {
     let s = reduce(s0, { type: "baseline", engine: "go" });
     expect(baselineOf(s)).toBe("go");
     s = reduce(s, { type: "toggleEngine", engine: "go" });
-    expect(s.engines).toEqual(["js", "python", "java", "rust"]);
+    expect(s.engines).toEqual(["js", "python", "java", "pcre2", "rust"]);
     expect(baselineOf(s)).toBe("js");
     s = reduce(s, { type: "toggleEngine", engine: "go" });
-    expect(s.engines).toEqual(["js", "python", "go", "java", "rust"]);
+    expect(s.engines).toEqual(["js", "python", "go", "java", "pcre2", "rust"]);
   });
   it("cannot make an unselected engine the baseline", () => {
     const s = reduce({ ...s0, engines: ["js"] }, { type: "baseline", engine: "java" });

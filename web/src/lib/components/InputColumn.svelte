@@ -25,6 +25,7 @@
   const FLAG_NAMES: Record<string, string> = {
     i: "ignore case", m: "multiline", s: "dot matches newline", x: "verbose", u: "Unicode",
     v: "Unicode sets", y: "sticky", a: "ASCII", U: "ungreedy", d: "Unix lines", R: "CRLF line ends",
+    n: "plain groups do not capture", J: "repeated group names",
   };
   const rows = $derived(Math.max(3, bench.regex.split("\n").length));
   const base = $derived(baselineOf(bench));

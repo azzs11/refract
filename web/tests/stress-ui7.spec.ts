@@ -15,8 +15,8 @@ test("an example opens with predictions and recorded curves, and runs nothing", 
   const urls: string[] = [];
   page.on("request", (r) => urls.push(r.url()));
   await page.goto(link(WORDS));
-  await expect(page.getByText("JavaScript and Python re: every few characters more can double the time.", { exact: false }).first()).toBeVisible();
-  await expect(chart(page).locator(".line")).toHaveCount(5);
+  await expect(page.getByText("JavaScript, Python re and PCRE2: every few characters more can double the time.", { exact: false }).first()).toBeVisible();
+  await expect(chart(page).locator(".line")).toHaveCount(6);
   await expect(engineRow(page, "Java").filter({ hasText: "n²" })).toContainText("Recorded on JDK 25.0.5.1");
   await expect(engineRow(page, "Go")).toContainText("Predicted: Linear");
   await expect(page.getByText("Proved for all strings")).toBeVisible();
@@ -44,7 +44,7 @@ test("measuring runs both engines of the browser, within the budget", async ({ p
   }
   await expect(page.getByRole("button", { name: "Measure in this browser" })).toBeEnabled();
   // The recorded curves of the others stay.
-  await expect(chart(page).locator(".line")).toHaveCount(5);
+  await expect(chart(page).locator(".line")).toHaveCount(6);
 });
 
 test("a measurement can be stopped", async ({ page }) => {
@@ -70,7 +70,7 @@ test("the rewrite is one click away and linear", async ({ page }) => {
 
 test("the axes and the regex are part of the link", async ({ page }) => {
   await page.goto(link(WORDS));
-  await expect(chart(page).locator(".line")).toHaveCount(5);
+  await expect(chart(page).locator(".line")).toHaveCount(6);
   await page.getByLabel("Logarithmic length").uncheck();
   await regex(page).fill("(a|a)*b");
   await expect(engineRow(page, "JavaScript")).toContainText("Predicted: Exponential");
@@ -91,7 +91,7 @@ for (const width of [1280, 360]) {
   test(`axe, no sideways scrolling and large targets at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(link(WORDS));
-    await expect(chart(page).locator(".line")).toHaveCount(5);
+    await expect(chart(page).locator(".line")).toHaveCount(6);
     await expect(page.getByText("Proved for all strings")).toBeVisible();
     await page.getByText("The same as text").click();
     const { violations } = await new AxeBuilder({ page: page as never }).analyze();

@@ -47,7 +47,7 @@ describe("examples", () => {
     const s = exampleState(x);
     expect(exampleOf(s)).toBe(x);
     const predictions = Object.fromEntries(ENGINES.map((e) => [e, predict(e, s)])) as Record<Flavour, Prediction>;
-    expect(ENGINES.filter((e) => predictions[e].growth.class !== "linear")).toEqual(x.slow);
+    expect(ENGINES.filter((e) => predictions[e].growth.class !== "linear")).toEqual(ENGINES.filter((e) => x.slow.includes(e) || x.optimised?.includes(e)));
     for (const e of ENGINES) {
       const attack = attackFor(e, s.flavour, predictions);
       const known = attack && new RecordedCurves(curves).find(e, s.operation, patternFor(s, e).text, attack);
@@ -56,7 +56,10 @@ describe("examples", () => {
       const { growth } = predictions[e];
       expect(known.additive).toBe(isAdditive(growth));
       const c = await judge(core, growth, known, known.additive, true);
-      expect(c.confirms, `${e}: ${measuredWords(c.measured)}`).toBe(true);
+      const optimised = x.optimised?.includes(e) ?? false;
+      expect(known.optimised ?? false).toBe(optimised);
+      expect([c.confirms, c.slower], `${e}: ${measuredWords(c.measured)}`).toEqual([!optimised, false]);
+      if (optimised) expect(verdict(c)).toBe("Not confirmed: linear. This engine is faster here than the model says.");
       expect(c.evidence).toEqual({ level: "recorded", label: `Recorded on ${engine(e).engine}` });
     }
   });

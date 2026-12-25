@@ -5,7 +5,7 @@ import { engine } from "./engines";
 import type { BenchState } from "./state/schema";
 import type { EnginePane, Flavour, Witness } from "./types";
 
-const FRAMEWORK: Record<Flavour, string> = { python: "pytest", js: "Jest", go: "Go", java: "JUnit", rust: "Rust" };
+const FRAMEWORK: Record<Flavour, string> = { python: "pytest", js: "Jest", go: "Go", java: "JUnit", pcre2: "PHPUnit", rust: "Rust" };
 export const framework = (f: Flavour) => FRAMEWORK[f];
 
 const hex = (n: number, width: number) => n.toString(16).padStart(width, "0");
@@ -15,14 +15,15 @@ export function quote(text: string, f: Flavour): string {
   let out = "";
   for (const ch of text) {
     const cp = ch.codePointAt(0)!;
-    if (ch === "\\" || ch === '"') out += `\\${ch}`;
+    // PHP reads variables in a string.
+    if (ch === "\\" || ch === '"' || (ch === "$" && f === "pcre2")) out += `\\${ch}`;
     else if (ch === "\n") out += "\\n";
     else if (ch === "\r") out += "\\r";
     else if (ch === "\t") out += "\\t";
     else if (cp >= 0x20 && cp < 0x7f) out += ch;
     // Java reads \u000a as a line break in the source, not in the string: octal is safe.
     else if (cp < 0x100 && f === "java") out += `\\${cp.toString(8).padStart(3, "0")}`;
-    else if (f === "rust") out += `\\u{${hex(cp, 1)}}`;
+    else if (f === "rust" || f === "pcre2") out += `\\u{${hex(cp, 1)}}`;
     else if (cp <= 0xffff) out += `\\u${hex(cp, 4)}`;
     else if (f === "js") out += `\\u{${hex(cp, 1)}}`;
     else if (f === "java") for (let i = 0; i < ch.length; i++) out += `\\u${hex(ch.charCodeAt(i), 4)}`;
@@ -37,8 +38,21 @@ const UNITS: Record<Flavour, (s: string) => number> = {
   js: (s) => s.length,
   java: (s) => s.length,
   go: (s) => new TextEncoder().encode(s).length,
+  pcre2: (s) => new TextEncoder().encode(s).length,
   rust: (s) => new TextEncoder().encode(s).length,
 };
+
+/** Settings such as (*UCP), which PCRE2 takes only at the very start. */
+const SETTINGS = /^(?:\(\*[A-Z_]+(?:=\d+)?\))*/;
+
+/** A PHP expression: between delimiters, which must not occur in the pattern. */
+function phpRegex(pattern: string, close: string, operation: BenchState["operation"]): string {
+  const settings = SETTINGS.exec(pattern)![0];
+  const body = pattern.slice(settings.length);
+  const source = { search: pattern, start: `${settings}\\A(?:${body}${close}`, full: `${settings}\\A(?:${body}${close}\\z` }[operation];
+  const mark = [..."/~#%!@,;"].find((c) => !source.includes(c)) ?? "\u0001";
+  return `${mark}${source}${mark}u`;
+}
 
 export function testCase(s: Pick<BenchState, "flavour" | "flags" | "regex" | "operation">, f: Flavour, text: string, outcome: EnginePane["outcome"]): string {
   const { text: pattern } = patternFor(s, f);
@@ -69,6 +83,13 @@ export function testCase(s: Pick<BenchState, "flavour" | "flags" | "regex" | "op
       const source = { search: pattern, start: `\\A(?:${pattern}${close}`, full: `\\A(?:${pattern}${close}\\z` }[s.operation];
       const check = span ? `Some(${span[0]}..${span[1]})` : "None";
       return `#[test]\nfn witness() {\n    let re = regex::Regex::new(${quote(source, f)}).unwrap();\n    assert_eq!(re.find(${input}).map(|m| m.range()), ${check});\n}\n`;
+    }
+    case "pcre2": {
+      const regex = quote(phpRegex(pattern, close, s.operation), f);
+      const check = span
+        ? `        $this->assertSame(1, preg_match(${regex}, ${input}, $m, PREG_OFFSET_CAPTURE));\n        $this->assertSame([${span.join(", ")}], [$m[0][1], $m[0][1] + strlen($m[0][0])]);`
+        : `        $this->assertSame(0, preg_match(${regex}, ${input}));`;
+      return `<?php\n\nuse PHPUnit\\Framework\\TestCase;\n\nfinal class WitnessTest extends TestCase\n{\n    public function testWitness(): void\n    {\n${check}\n    }\n}\n`;
     }
     case "java": {
       const call = { full: "matches", search: "find", start: "lookingAt" }[s.operation];

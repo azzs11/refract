@@ -19,7 +19,7 @@ export interface Engine {
   /** How its line is broken in a chart (stroke-dasharray); "" is a full line. */
   dash: string;
   /** Release in which the engine joins the Bench; absent once it is there. */
-  planned?: "v0.8" | "v1.0";
+  planned?: "v1.0";
   /** Keyboard shortcut that toggles the lane (1–8). */
   key: number;
 }
@@ -41,7 +41,7 @@ export const ENGINES: readonly Engine[] = [
   { id: "python", name: "Python re", engine: "CPython 3.15.2", fill: "#CBE2F6", ink: "#1F5A8F", pattern: "dots", shape: "square", dash: "8 3", key: 2 },
   { id: "go", name: "Go (RE2)", engine: "Go 1.27.4", fill: "#C2EAE4", ink: "#0F6B63", pattern: "horizontal", shape: "triangle", dash: "2 3", key: 3 },
   { id: "java", name: "Java", engine: "JDK 25.0.5.1", fill: "#F3D5B5", ink: "#8A4B08", pattern: "crosshatch", shape: "diamond", dash: "10 3 2 3", key: 4 },
-  { id: "pcre2", name: "PCRE2", engine: "PCRE2", fill: "#DAD3F1", ink: "#50409A", pattern: "vertical", shape: "pentagon", dash: "5 3", planned: "v0.8", key: 5 },
+  { id: "pcre2", name: "PCRE2", engine: "PCRE2 10.44", fill: "#DAD3F1", ink: "#50409A", pattern: "vertical", shape: "pentagon", dash: "5 3", key: 5 },
   { id: "rust", name: "Rust", engine: "regex 1.13.2", fill: "#D8E8BE", ink: "#4C6B1A", pattern: "waves", shape: "hexagon", dash: "14 4", key: 6 },
   { id: "ruby", name: "Ruby", engine: "Onigmo", fill: "#F2CFDD", ink: "#9B2F5A", pattern: "zigzag", shape: "cross", dash: "2 2 6 2", planned: "v1.0", key: 7 },
   { id: "dotnet", name: ".NET", engine: ".NET", fill: "#D6DCE3", ink: "#3E4C5E", pattern: "checker", shape: "star", dash: "12 3 2 3 2 3", planned: "v1.0", key: 8 },

@@ -60,7 +60,7 @@ describe("runLive", () => {
   });
 });
 
-const NOTHING: Recordings = { engines: { python: "CPython 3.15.2", go: "Go 1.27.4", java: "JDK 25.0.5.1", rust: "regex 1.13.2" }, entries: [] };
+const NOTHING: Recordings = { engines: { python: "CPython 3.15.2", go: "Go 1.27.4", java: "JDK 25.0.5.1", pcre2: "PCRE2 10.44", rust: "regex 1.13.2" }, entries: [] };
 const hit = { matched: true, span: [0, 3] as [number, number], raw: "yes" };
 const miss = { matched: false, raw: "no" };
 

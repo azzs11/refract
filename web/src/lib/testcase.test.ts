@@ -21,6 +21,7 @@ describe("quote", () => {
     expect(quote(text, "go")).toBe(quote(text, "python"));
     expect(quote(text, "js")).toBe('"\\"\\\\\\n\\u0085\\u00e9\\u{1f600}"');
     expect(quote(text, "rust")).toBe('"\\"\\\\\\n\\u{85}\\u{e9}\\u{1f600}"');
+    expect(quote(`$${text}`, "pcre2")).toBe('"\\$\\"\\\\\\n\\u{85}\\u{e9}\\u{1f600}"');
     expect(quote(text, "java")).toBe('"\\"\\\\\\n\\205\\351\\ud83d\\ude00"');
   });
   it("reads back in JavaScript", () => {
@@ -63,6 +64,7 @@ it("spans count what each language counts", () => {
   has("js", "[3, 4]");
   has("java", "assertEquals(3, m.start())");
   has("go", "m[0] != 6 || m[1] != 7");
+  has("pcre2", "[6, 7]");
   has("rust", "Some(6..7)");
 });
 
@@ -70,6 +72,7 @@ it("a comment at the end of the regex does not swallow what is added after it", 
   const s = normalize({ ...DEFAULT_STATE, flags: "x", regex: "a # note", operation: "full" });
   const test = (f: Flavour) => testCase(s, f, "a", { matched: true, span: [0, 1] });
   expect(test("rust")).toContain('"\\\\A(?:(?x)a # note\\n)\\\\z"');
+  expect(test("pcre2")).toContain('"/\\\\A(?:(?x)a # note\\n)\\\\z/u"');
 });
 
 it("issue text says what ran and what is only predicted", () => {

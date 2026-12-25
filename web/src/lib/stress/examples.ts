@@ -1,5 +1,6 @@
 // The examples of the Stress page. `slow` says in which engines the time was measured to grow
-// faster than the text; stress.test.ts holds it against the recorded curves.
+// faster than the text, `optimised` in which it was not, against the prediction; stress.test.ts
+// holds both against the recorded curves.
 import type { BenchState } from "../state/schema";
 import type { Flavour, Operation } from "../types";
 
@@ -11,9 +12,11 @@ export interface StressExample {
   flags: string;
   operation: Operation;
   slow: Flavour[];
+  /** Engines that stay linear where their model predicts growth. */
+  optimised?: Flavour[];
 }
 
-const search = { flavour: "python", flags: "", operation: "search", slow: ["js", "python", "java"] } as const satisfies Partial<StressExample>;
+const search = { flavour: "python", flags: "", operation: "search", slow: ["js", "python", "java", "pcre2"] } as const satisfies Partial<StressExample>;
 
 export const EXAMPLES: readonly StressExample[] = [
   {
@@ -25,16 +28,17 @@ export const EXAMPLES: readonly StressExample[] = [
   },
   {
     ...search,
-    slow: ["js"],
+    slow: ["js", "pcre2"],
     title: "Alternatives that overlap",
     why: "Every digit is also a word character, so each one can be read in two ways, and the ways multiply. Python turns the two into one class first, and Java remembers where the loop has failed.",
     regex: "^(\\d|\\w)*$",
   },
   {
     ...search,
-    slow: [...search.slow],
+    slow: ["js", "python", "java"],
+    optimised: ["pcre2"],
     title: "Trimming spaces",
-    why: "No loop sits inside another here. The search itself is the second loop: it starts again at each space and reads the rest of them every time.",
+    why: "No loop sits inside another here. The search itself is the second loop: it starts again at each space and reads the rest of them every time. PCRE2 compiles the regex to machine code that remembers where the loop has failed.",
     regex: "\\s+$",
   },
   {

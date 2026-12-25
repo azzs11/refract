@@ -13,7 +13,7 @@ import { createServer } from "vite";
 
 const FILE = new URL("../src/lib/recorded/curves.json", import.meta.url);
 const REFRACT = new URL("../../target/release/refract", import.meta.url).pathname;
-const ENGINES = ["js", "python", "go", "java", "rust"];
+const ENGINES = ["js", "python", "go", "java", "pcre2", "rust"];
 const run = promisify(execFile);
 
 /** What `refract redos` says about one pattern on one engine. */
@@ -30,26 +30,29 @@ async function time(engine, operation, pattern, attack) {
 }
 
 /** How engines.ts writes what the runner reports. */
-const VERSION = { js: (v) => `V8 ${v.split(".").slice(0, 2).join(".")}`, python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}`, rust: (v) => `regex ${v.split(" ")[0]}` };
+const VERSION = { js: (v) => `V8 ${v.split(".").slice(0, 2).join(".")}`, python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}`, pcre2: (v) => `PCRE2 ${v}`, rust: (v) => `regex ${v.split(" ")[0]}` };
 /** A busy computer can bend a curve, so one of another class than predicted is timed again. */
 const TRIES = 3;
 
-/** `job`: { engine, op, pattern, attack, own }. The curve, which is of the predicted class. */
+/** Whether the curve is as the example says: of the predicted class, or linear against the prediction. */
+const expected = (job, r) => job.optimised ? r.predicted !== "linear" && r.measured === "linear" : r.status === "confirmed";
+
+/** `job`: { engine, op, pattern, attack, own, optimised }. The curve, which is as expected. */
 async function record(job, versions) {
   let r;
   for (let i = 0; i < TRIES; i++) {
     r = await time(job.engine, job.op, job.pattern, job.own ? null : job.attack);
     if (r.points.length === 0) throw new Error(`${job.engine} ${job.pattern}: ${r.status}`);
-    if (r.status === "confirmed") break;
+    if (expected(job, r)) break;
   }
-  if (r.status !== "confirmed") throw new Error(`${job.engine} ${job.pattern}: predicted ${r.predicted}, measured ${r.measured}`);
+  if (!expected(job, r)) throw new Error(`${job.engine} ${job.pattern}: predicted ${r.predicted}${job.optimised ? ", expected linear" : ""}, measured ${r.measured}`);
   if (job.own && JSON.stringify(r.attack) !== JSON.stringify(job.attack)) throw new Error(`${job.engine} ${job.pattern}: the attack is now ${JSON.stringify(r.attack)}`);
   versions[job.engine] = VERSION[job.engine](r.engine_version.replace(/^\S+ /, ""));
   const points = r.points.map((p) => ({ n: p.n, len: p.length, secs: Number(p.seconds.toPrecision(3)), timedOut: p.timed_out }));
-  return { attack: job.attack, own: job.own, additive: job.own && r.predicted === "exponential", points, outOfStackAt: r.out_of_stack_at };
+  return { attack: job.attack, own: job.own, ...(job.optimised && { optimised: true }), additive: job.own && r.predicted === "exponential", points, outOfStackAt: r.out_of_stack_at };
 }
 
-/** Every job in its order. An engine is one process, and five at a time do not slow each other down. */
+/** Every job in its order. An engine is one process, and all at a time do not slow each other down. */
 async function recordAll(jobs) {
   const versions = {};
   const curves = new Map();
@@ -77,7 +80,7 @@ async function examples() {
       }));
       return ENGINES.flatMap((engine) => {
         const attack = attackFor(engine, s.flavour, predictions);
-        return attack ? [{ engine, op: s.operation, pattern: patternFor(s, engine).text, attack, own: predictions[engine].attack !== null }] : [];
+        return attack ? [{ engine, op: s.operation, pattern: patternFor(s, engine).text, attack, own: predictions[engine].attack !== null, optimised: x.optimised?.includes(engine) ?? false }] : [];
       });
     });
   } finally {
@@ -87,10 +90,10 @@ async function examples() {
 
 if (process.argv.includes("--check")) {
   const old = JSON.parse(readFileSync(FILE, "utf8"));
-  const jobs = old.entries.map(([engine, op, pattern, { attack, own }]) => ({ engine, op, pattern, attack, own }));
+  const jobs = old.entries.map(([engine, op, pattern, { attack, own, optimised }]) => ({ engine, op, pattern, attack, own, optimised }));
   const { versions } = await recordAll(jobs);
   for (const e of ENGINES) if (old.engines[e] !== versions[e]) throw new Error(`recorded on ${old.engines[e]}, but this is ${versions[e]}`);
-  console.log(`${jobs.length} curves timed again, all of the predicted class.`);
+  console.log(`${jobs.length} curves timed again, all of the expected class.`);
 } else {
   const jobs = await examples();
   const { curves, versions } = await recordAll(jobs);

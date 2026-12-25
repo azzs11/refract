@@ -12,7 +12,7 @@ test("an action rewrites the hash, and a reload restores the view", async ({ pag
   expect(new URL(page.url()).hash).toBe("");
   await page.getByText("Full match", { exact: true }).click();
   await expect(page).toHaveURL(/#s=1\.[A-Za-z0-9_-]+$/);
-  await expect(summary(page)).toContainText("No engine matches; Python and Rust differ from JavaScript on other strings.");
+  await expect(summary(page)).toContainText("No engine matches; Python, PCRE2 and Rust differ from JavaScript on other strings.");
   await page.reload();
   await expect(page.getByLabel("Full match")).toBeChecked();
   await expect(lane(page, "Go \\(RE2\\)")).toContainText("Same");
@@ -20,7 +20,7 @@ test("an action rewrites the hash, and a reload restores the view", async ({ pag
   await expect(lane(page, "Python re")).toContainText("Differs on ٠");
   // Back to the default state: back to the clean URL.
   await page.getByText("Search", { exact: true }).click();
-  await expect(summary(page)).toContainText("Python and Java match; JavaScript, Go and Rust do not.");
+  await expect(summary(page)).toContainText("Python, Java and PCRE2 match; JavaScript, Go and Rust do not.");
   expect(new URL(page.url()).hash).toBe("");
 });
 
@@ -40,7 +40,7 @@ test("the baseline star moves the bends", async ({ page }) => {
   await expect(lane(page, "JavaScript")).toContainText("Differs");
   await expect(lane(page, "Go \\(RE2\\)")).toContainText("Differs");
   await expect(lane(page, "Java")).toContainText("Differs on ٠");
-  await expect(page.locator(".count")).toContainText("4 of 5 engines disagree with Python re");
+  await expect(page.locator(".count")).toContainText("5 of 6 engines disagree with Python re");
 });
 
 test("test strings are edited with escapes and drawn with glyphs", async ({ page }) => {
@@ -48,7 +48,7 @@ test("test strings are edited with escapes and drawn with glyphs", async ({ page
   await expect(page.getByRole("textbox", { name: "Test string 1", exact: true })).toHaveValue("123\\n");
   await page.getByRole("button", { name: "Add" }).click();
   await page.getByRole("textbox", { name: "Test string 2", exact: true }).fill("123");
-  await expect(summary(page)).toContainText("Python and Java differ from JavaScript; Rust differs from JavaScript on other strings.");
+  await expect(summary(page)).toContainText("Python, Java and PCRE2 differ from JavaScript; Rust differs from JavaScript on other strings.");
   await page.getByRole("button", { name: "Remove test string 2" }).click();
   await page.getByRole("button", { name: "Import" }).click();
   await page.getByLabel("One test string per line").fill("12a\n\\u{0}");
@@ -66,7 +66,7 @@ test("an empty regex waits", async ({ page }) => {
 test("links that cannot be used are explained, and the default example is shown", async ({ page }) => {
   await page.goto("./#s=9.abc");
   await expect(page.getByRole("alert")).toContainText("newer version of Refract");
-  await expect(summary(page)).toContainText("Python and Java match");
+  await expect(summary(page)).toContainText("Python, Java and PCRE2 match");
   await page.goto("./#s=1.AAAA");
   await page.reload();
   await expect(page.getByRole("alert")).toContainText("damaged");

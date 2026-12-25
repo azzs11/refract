@@ -7,6 +7,8 @@ export interface RecordedCurve {
   attack: Attack;
   /** The attack was built for this engine; otherwise it is another engine's. */
   own: boolean;
+  /** The engine stays linear here, where its model predicts growth. */
+  optimised?: true;
   additive: boolean;
   points: Point[];
   /** The length at which the engine threw an error, for want of stack, instead of answering. */
