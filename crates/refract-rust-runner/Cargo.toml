@@ -1,0 +1,27 @@
+[package]
+name = "refract-rust-runner"
+description = "Runs the real `regex` crate for the web app and its recordings (oracle/protocol.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Not the library's name: on Windows both would write the same .pdb file.
+[[bin]]
+name = "rust-runner"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+# Pinned exactly: the page names this version. See `VERSION` in src/lib.rs.
+regex = "=1.13.2"
+serde_json = "1.0.154"
+# Must equal the wasm-bindgen CLI version used by web/scripts/build-wasm.sh.
+wasm-bindgen = "=0.2.130"

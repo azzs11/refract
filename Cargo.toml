@@ -4,6 +4,7 @@ members = [
     "crates/refract-core",
     "crates/refract-cli",
     "crates/refract-oracle",
+    "crates/refract-rust-runner",
     "crates/refract-wasm",
 ]
 

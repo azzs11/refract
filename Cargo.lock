@@ -519,6 +519,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "refract-rust-runner"
+version = "0.6.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "refract-wasm"
 version = "0.6.0"
 dependencies = [
