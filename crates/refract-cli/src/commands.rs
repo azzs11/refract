@@ -638,6 +638,7 @@ pub fn batch(input: Option<&std::path::Path>, time_limit: f64) -> Result<ExitCod
         Flavor::Python,
         Flavor::Go,
         Flavor::Java,
+        Flavor::Pcre2,
         Flavor::Rust,
     ];
     for (n, line) in reader.lines().enumerate() {

@@ -546,7 +546,7 @@ fn has_backref(n: &Node) -> bool {
 fn anchored_at_start(n: &Node) -> bool {
     match &n.kind {
         NodeKind::Assert(Assertion::TextStart | Assertion::LineStart { .. }) => true,
-        NodeKind::Assert(Assertion::JavaLineStart { .. }) => true,
+        NodeKind::Assert(Assertion::JavaLineStart { .. } | Assertion::PcreLineStart) => true,
         NodeKind::Concat(xs) => xs.first().is_some_and(anchored_at_start),
         NodeKind::Group(g) => anchored_at_start(&g.sub),
         NodeKind::Alt(xs) => !xs.is_empty() && xs.iter().all(anchored_at_start),
@@ -1372,6 +1372,24 @@ fn ida(
     Ok(out)
 }
 
+/// The last character that every match contains, if it is a fixed one.
+fn last_required(n: &Node) -> Option<char> {
+    match &n.kind {
+        NodeKind::Literal(c) => Some(*c),
+        // A letter under `(?i)`.
+        NodeKind::Class(set) if set.len() <= 3 => set.min_char(),
+        NodeKind::Concat(xs) => xs.iter().rev().find_map(last_required),
+        NodeKind::Alt(xs) => {
+            let mut all = xs.iter().map(last_required);
+            let first = all.next()??;
+            all.all(|c| c == Some(first)).then_some(first)
+        }
+        NodeKind::Group(g) => last_required(&g.sub),
+        NodeKind::Repeat(r) if r.min > 0 => last_required(&r.sub),
+        _ => None,
+    }
+}
+
 /// The shortest readable suffix that makes `prefix · pumpsⁿ · suffix` fail for every tested `n`.
 ///
 /// For unanchored search the engine pays for every failed start position before a later one
@@ -1443,6 +1461,11 @@ fn failing_suffix(
         &[2, 3]
     };
     let mut candidates: Vec<String> = vec![String::new()];
+    // PCRE2 gives up at once if the last character a match has to contain is not in the text.
+    let required = (re.flavor == crate::Flavor::Pcre2)
+        .then(|| last_required(&re.root))
+        .flatten()
+        .filter(|c| !attack(1, "").contains(*c));
     let any_dfa = dfa.as_ref().or_else(|| starts.values().flatten().next());
     let singles: Vec<char> = match any_dfa {
         Some(d) => d
@@ -1461,6 +1484,17 @@ fn failing_suffix(
         for &d in singles.iter().take(16) {
             candidates.push(format!("{c}{d}"));
         }
+    }
+    if let Some(r) = required {
+        // `r`, `cr` and `crd`: `c` ends the pumped part, `d` whatever follows it.
+        let mut with = vec![r.to_string()];
+        with.extend(singles.iter().map(|c| format!("{c}{r}")));
+        let longer = with
+            .iter()
+            .flat_map(|w| singles.iter().take(16).map(move |d| format!("{w}{d}")));
+        let longer: Vec<String> = longer.collect();
+        with.extend(longer);
+        candidates.splice(0..0, with);
     }
     candidates
         .into_iter()

@@ -19,33 +19,41 @@ use std::time::Duration;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Target {
     pub flavor: Flavor,
+    pub variant: Variant,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Variant {
+    Default,
     /// V8 with its linear fallback (`--enable-experimental-regexp-engine-on-excessive-backtracks`).
-    pub v8_linear: bool,
+    V8Linear,
+    /// PCRE2 without its JIT compiler, which saves many of the retries of a search.
+    PcreInterpreter,
 }
 
 impl std::str::FromStr for Target {
     type Err = String;
     fn from_str(s: &str) -> Result<Target, String> {
-        if s == "js-linear" {
-            return Ok(Target {
-                flavor: Flavor::JavaScript,
-                v8_linear: true,
-            });
-        }
-        Ok(Target {
-            flavor: s.parse()?,
-            v8_linear: false,
-        })
+        let (flavor, variant) = match s {
+            "js-linear" => (Flavor::JavaScript, Variant::V8Linear),
+            "pcre2-nojit" => (Flavor::Pcre2, Variant::PcreInterpreter),
+            _ => (s.parse()?, Variant::Default),
+        };
+        Ok(Target { flavor, variant })
     }
 }
 
 impl Target {
     fn name(self) -> String {
-        if self.v8_linear {
-            "js-linear".into()
-        } else {
-            self.flavor.name().into()
+        match self.variant {
+            Variant::Default => self.flavor.name().into(),
+            Variant::V8Linear => "js-linear".into(),
+            Variant::PcreInterpreter => "pcre2-nojit".into(),
         }
+    }
+
+    fn v8_linear(self) -> bool {
+        self.variant == Variant::V8Linear
     }
 }
 
@@ -96,6 +104,11 @@ fn measure(
     max_len: usize,
 ) -> Result<Curve, String> {
     let mut out = Curve::default();
+    let interpreted = format!("(*NO_JIT){pattern}");
+    let pattern = match t.variant {
+        Variant::PcreInterpreter => &interpreted,
+        _ => pattern,
+    };
     for n in schedule(attack, additive, max_len) {
         let input = attack.build(n);
         let len = input.chars().count();
@@ -107,7 +120,7 @@ fn measure(
                 timed_out,
             });
         };
-        match oracles.time(t.flavor, t.v8_linear, pattern, op, &input, timeout, 3)? {
+        match oracles.time(t.flavor, t.v8_linear(), pattern, op, &input, timeout, 3)? {
             Timing::Took(d) => {
                 point(d.as_secs_f64(), false);
                 if d.as_secs_f64() > STOP {
@@ -207,7 +220,7 @@ pub fn redos(
         let engine = if no_measure {
             "(not measured)".to_string()
         } else {
-            oracles.label_with(t.flavor, t.v8_linear)
+            oracles.label_with(t.flavor, t.v8_linear())
         };
         let mut row = Row {
             target: t,
@@ -238,7 +251,7 @@ pub fn redos(
         };
         let (expected, why) = if let Some(why) = never_backtracks(t.flavor) {
             (Growth::Linear, why.to_string())
-        } else if t.v8_linear
+        } else if t.v8_linear()
             && pred.growth != Growth::Linear
             && v8_fallback_applies(pattern, &ir.root)
         {
@@ -369,7 +382,7 @@ pub fn redos(
         println!("operation  {}", op.name());
         let own = rows
             .iter()
-            .find(|r| r.target.flavor == from && !r.target.v8_linear)
+            .find(|r| r.target.flavor == from && r.target.variant == Variant::Default)
             .or(rows.first())
             .and_then(|r| r.analysis.as_ref());
         if let Some(a) = own {
@@ -411,19 +424,19 @@ pub fn redos(
         }
         println!();
         println!(
-            "{:<10} {:<22} {:<26} status",
+            "{:<11} {:<22} {:<26} status",
             "engine", "predicted", "measured"
         );
         for r in &rows {
             println!(
-                "{:<10} {:<22} {:<26} {}",
+                "{:<11} {:<22} {:<26} {}",
                 r.target.name(),
                 r.expected.map(|g| g.name()).unwrap_or_else(|| "-".into()),
                 r.measured.map(|m| m.name()).unwrap_or_else(|| "-".into()),
                 r.status
             );
             if !no_measure {
-                println!("{:<10} {}", "", r.engine);
+                println!("{:<11} {}", "", r.engine);
             }
             if !r.curve.points.is_empty() {
                 let pts: Vec<String> = r
@@ -439,11 +452,11 @@ pub fn redos(
                         )
                     })
                     .collect();
-                println!("{:<10} {}", "", pts.join("  "));
+                println!("{:<11} {}", "", pts.join("  "));
             }
             if let Some(len) = r.curve.out_of_stack {
                 println!(
-                    "{:<10} out of stack at {len} characters: no answer, an error instead",
+                    "{:<11} out of stack at {len} characters: no answer, an error instead",
                     ""
                 );
             }

@@ -148,7 +148,7 @@ fn analyse(path: &str, f: Found, targets: &[Flavor], redos: bool, out: &mut Vec<
             return;
         }
     };
-    if redos && matches!(f.flavor, Flavor::Python | Flavor::JavaScript | Flavor::Java) {
+    if redos && refract_core::redos::never_backtracks(f.flavor).is_none() {
         // `re.match`, `RegExp.test` and friends search; `fullmatch`/`matches` anchor both ends.
         if let Ok(p) = refract_core::redos::analyse(&re, f.op, &budget())
             && p.growth != Growth::Linear

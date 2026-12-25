@@ -14,7 +14,7 @@ const PROTOCOL: &str = "2025-06-18";
 const SUPPORTED: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 
 fn flavor_schema() -> Value {
-    json!({"type": "string", "enum": ["js", "python", "go", "java", "rust"]})
+    json!({"type": "string", "enum": ["js", "python", "go", "java", "pcre2", "rust"]})
 }
 
 fn op_schema() -> Value {
@@ -27,7 +27,7 @@ fn tools() -> Value {
         {
             "name": "refract",
             "title": "One regex across engines",
-            "description": "Does this pattern mean the same in JavaScript, Python, Go, Java and Rust? Per engine: SAME (proven), DIFFERS with the shortest string where it differs (replayed on the real engines), or REJECTS.",
+            "description": "Does this pattern mean the same in JavaScript, Python, Go, Java, PCRE2 and Rust? Per engine: SAME (proven), DIFFERS with the shortest string where it differs (replayed on the real engines), or REJECTS.",
             "inputSchema": {"type": "object", "required": ["pattern", "from"], "properties": {
                 "pattern": {"type": "string", "description": "The pattern; for JavaScript, a /literal/flags or the bare source."},
                 "from": flavor_schema(),

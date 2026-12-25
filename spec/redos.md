@@ -8,11 +8,12 @@ docs/adr/0020-stress-and-rewrites.md.
 ## Command
 
 ```
-refract redos [-f FLAVOR] [--engines python,js,js-linear,java,go,rust] [--op full|search]
+refract redos [-f FLAVOR] [--engines python,js,js-linear,java,pcre2,pcre2-nojit,go,rust] [--op full|search]
               [--timeout SECONDS] [--max-length CHARS] [--no-measure] [--attack JSON] [--json] PATTERN
 ```
 
 - `js-linear` is V8 started with `--enable-experimental-regexp-engine-on-excessive-backtracks`.
+- `pcre2-nojit` is PCRE2 with `(*NO_JIT)`: its interpreter.
 - `--attack '{"prefix":"","pumps":["a"],"suffix":"!"}'` times that attack instead (used to replay
   other tools' attacks): pump count grows by 2, then the length doubles.
 - `--max-length` (default 131072): no text is longer than this.
@@ -27,6 +28,7 @@ refract redos [-f FLAVOR] [--engines python,js,js-linear,java,go,rust] [--op ful
 | JavaScript (V8, default) | backtracking: same |
 | `js-linear` | linear, unless back-references, look-around, or the `i`/`u`/`v` flag (then as V8) |
 | Java | backtracking with the JDK loop memo (n × body cost for the outermost greedy group loop) |
+| PCRE2 | backtracking: as its interpreter does. An attack contains the last character that every match needs, since PCRE2 gives up at once without it |
 | Go, Rust | linear: automaton engines |
 
 The analysis treats look-arounds, back-references and anchors as ε (over-approximation), with one
@@ -68,5 +70,7 @@ their own never get one. How the rewrites do on the real engines:
   predicted (`^[\s\S]*?\s*$` on tabs then NUL: the lazy loop tries every split before succeeding).
 - Look-arounds and back-references are ε in the NFA (but see Model), so their own cost is not modelled.
 - The length at which the JDK runs out of stack is measured, not predicted.
+- The JIT compiler of PCRE2 remembers where simple loops at the start of a pattern failed, so `\s+$` is linear with it
+  and quadratic without. It is not modelled; such a prediction is reported as "not confirmed".
 - The attack search stops after 1.5 s; a pattern without a failing attack found in time is
   reported "ambiguous … not proven safe", never as safe.

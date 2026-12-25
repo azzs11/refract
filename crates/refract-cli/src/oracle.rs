@@ -4,7 +4,8 @@
 //!
 //! - Rust: in-process (the `regex` crate itself, ADR-0005).
 //! - Python, JavaScript: native `python3` / `node` when installed, else the pinned Docker image.
-//! - Go, Java: pinned Docker images (`docker build -t refract-oracle-go oracle/go`, same for java).
+//! - Go, Java, PCRE2: pinned Docker images (`docker build -t refract-oracle-go oracle/go`, same for
+//!   java and pcre2).
 
 use refract_core::{Flavor, Op};
 use refract_oracle::{Engine, EngineKind, Mode, Op as OOp, Outcome, Timing};
@@ -27,6 +28,7 @@ fn kind(flavor: Flavor) -> Option<EngineKind> {
         Flavor::JavaScript => Some(EngineKind::Node),
         Flavor::Go => Some(EngineKind::Go),
         Flavor::Java => Some(EngineKind::Java),
+        Flavor::Pcre2 => Some(EngineKind::Pcre2),
         _ => None,
     }
 }

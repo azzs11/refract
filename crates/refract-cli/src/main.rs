@@ -75,7 +75,11 @@ enum Command {
         #[arg(long, short = 'f', default_value = "python")]
         from: Flavor,
         /// Engines to compare against (comma-separated).
-        #[arg(long, value_delimiter = ',', default_value = "js,python,go,java,rust")]
+        #[arg(
+            long,
+            value_delimiter = ',',
+            default_value = "js,python,go,java,pcre2,rust"
+        )]
         to: Vec<Flavor>,
         #[arg(long, default_value = "full")]
         op: Op,
@@ -106,11 +110,12 @@ enum Command {
         /// The flavour the pattern was written for.
         #[arg(long, short = 'f', default_value = "python")]
         from: Flavor,
-        /// Engines (comma-separated); js-linear is V8 with its linear fallback enabled.
+        /// Engines (comma-separated); js-linear is V8 with its linear fallback enabled,
+        /// pcre2-nojit is PCRE2 without its JIT compiler.
         #[arg(
             long,
             value_delimiter = ',',
-            default_value = "python,js,js-linear,java,go,rust"
+            default_value = "python,js,js-linear,java,pcre2,go,rust"
         )]
         engines: Vec<redos::Target>,
         #[arg(long, default_value = "full")]
@@ -140,7 +145,11 @@ enum Command {
     Translate {
         #[arg(long, short = 'f', default_value = "python")]
         from: Flavor,
-        #[arg(long, value_delimiter = ',', default_value = "js,python,go,java,rust")]
+        #[arg(
+            long,
+            value_delimiter = ',',
+            default_value = "js,python,go,java,pcre2,rust"
+        )]
         to: Vec<Flavor>,
         /// Preserve only this operation (default: both; falls back to full match when only
         /// that has a form in the target).

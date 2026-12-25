@@ -11,12 +11,14 @@ rewrite    ^(a+)$
            proved to match the same strings (full match, search, match at start); no ambiguous loop
            what groups capture, and where a match in a longer text ends, may differ
 
-engine     predicted              measured                   status
-python     exponential            -                          predicted (not measured)
-js         exponential            -                          predicted (not measured)
-js-linear  linear                 -                          predicted (not measured)
-java       polynomial O(n^2)      -                          predicted (not measured)
-go         linear                 -                          predicted (not measured)
-rust       linear                 -                          predicted (not measured)
+engine      predicted              measured                   status
+python      exponential            -                          predicted (not measured)
+js          exponential            -                          predicted (not measured)
+js-linear   linear                 -                          predicted (not measured)
+java        polynomial O(n^2)      -                          predicted (not measured)
+pcre2       exponential            -                          predicted (not measured)
+pcre2-nojit exponential            -                          predicted (not measured)
+go          linear                 -                          predicted (not measured)
+rust        linear                 -                          predicted (not measured)
 
 Static prediction only; run without --no-measure to time it on the engines.

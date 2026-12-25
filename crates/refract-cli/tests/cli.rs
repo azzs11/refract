@@ -140,7 +140,7 @@ fn redos_predicts_per_engine() {
         "redos",
         "--no-measure",
         "--engines",
-        "python,js,js-linear,java,go,rust",
+        "python,js,js-linear,java,pcre2,pcre2-nojit,go,rust",
         "^(a+)+$",
     ]);
     assert_eq!(code, 0, "{out}");

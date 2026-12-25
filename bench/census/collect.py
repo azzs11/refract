@@ -17,6 +17,8 @@ import sys
 import sysconfig
 from pathlib import Path
 
+# The five engines the census compares.
+ENGINES = ["js", "python", "go", "java", "rust"]
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 EXCLUDE = {"test", "tests", "testdata", "testing", "idle_test", "examples", "example", "benches", "bench", "fixtures", "__tests__", "spec"}
@@ -77,7 +79,7 @@ def main() -> int:
             key = (flavor, str(r["pattern"]))
             if key not in corpus:
                 unique += 1
-                corpus[key] = {"id": len(corpus) + 1, "from": flavor, "pattern": r["pattern"], "op": r["operation"],
+                corpus[key] = {"id": len(corpus) + 1, "from": flavor, "to": ENGINES, "pattern": r["pattern"], "op": r["operation"],
                                "ecosystem": what, "path": r["path"], "line": r["line"]}
         manifest.append({
             "flavor": flavor,
