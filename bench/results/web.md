@@ -1,4 +1,4 @@
-# Web app benchmark (UI5)
+# Web app benchmark (UI6)
 
 From `bench/results/web.json` and `bench/results/lighthouse.json`; rerun with the commands in
 [bench/web/README.md](../web/README.md).
@@ -19,7 +19,8 @@ UI4 repeats the proofs of patterns with `^` too.
 | 12 ms | 17 ms | 47 ms | median < 50 ms, p95 < 500 ms |
 
 These are the figures of the UI4 build. UI5 does not change the analysis; measured in turn, the two
-builds were within 1 ms of each other.
+builds were within 1 ms of each other. So were the UI5 and UI6 cores, between which the Java
+look-behind fix lies.
 
 The P7 app's figures (median 12 ms) measured something else: five engines, compared but not run
 on a test string.
@@ -28,13 +29,21 @@ on a test string.
 
 | page | performance | accessibility | best practices | SEO | first paint | largest paint | blocking | layout shift | speed index |
 |---|---|---|---|---|---|---|---|---|---|
-| Bench | 94 | 100 | 100 | 100 | 2.5 s | 2.6 s | 0 ms | 0 | 2.5 s |
-| Lens | 94 | 100 | 100 | 100 | 2.5 s | 2.6 s | 0 ms | 0.016 | 2.5 s |
-| Learn | 95 | 100 | 100 | 100 | 2.3 s | 2.4 s | 0 ms | 0 | 2.3 s |
-| The tour | 93 | 100 | 100 | 100 | 2.5 s | 2.6 s | 0 ms | 0.045 | 2.5 s |
-| Engines | 96 | 100 | 100 | 100 | 2.3 s | 2.3 s | 0 ms | 0.014 | 2.3 s |
-| About | 95 | 100 | 100 | 100 | 2.2 s | 2.4 s | 0 ms | 0.001 | 2.2 s |
+| Bench | 96 | 100 | 100 | 100 | 1.8 s | 2.6 s | 30 ms | 0 | 1.8 s |
+| Lens | 95 | 100 | 100 | 100 | 1.8 s | 2.8 s | 0 ms | 0 | 1.8 s |
+| Learn | 99 | 100 | 100 | 100 | 1.5 s | 2.1 s | 0 ms | 0 | 1.5 s |
+| The tour | 96 | 100 | 100 | 100 | 1.7 s | 2.6 s | 30 ms | 0.001 | 1.7 s |
+| Engines | 97 | 100 | 100 | 100 | 1.7 s | 2.5 s | 0 ms | 0.014 | 1.7 s |
+| About | 98 | 100 | 100 | 100 | 1.5 s | 2.3 s | 0 ms | 0.002 | 1.5 s |
 
-On the same busy machine. Performance was 99 in the P7 app. Since UI5 the styles are part of each
-page and small scripts are merged, so that the first paint waits for fewer requests; the rest is
-left for the polish phase. The Lens loads the layout engine (ELK) after that, in a worker.
+The median of three runs per page (`npm run lighthouse -- --write`), while other work kept most of the
+laptop's cores busy. CI fails below 95 for performance or accessibility. In UI5 the Bench had 94 and
+the tour 93. Since then the scripts have a low priority, because the prerendered page can be read
+without them, and the tour is prerendered in its first step instead of the Bench's example, which it
+then had to replace. Learn and the tour are now measured at their own addresses, which end in `/`;
+before, a redirect was part of the time.
+
+## First load
+
+`web/tests/budget-ui6.spec.ts` holds every page to 200 KB of JavaScript and 1.5 MB of WebAssembly,
+compressed with gzip. ELK, which only the Lens loads, comes after that.

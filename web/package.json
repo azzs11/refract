@@ -12,7 +12,8 @@
     "preview": "vite preview --port 4173 --strictPort",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test:e2e": "playwright test",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "lighthouse": "node scripts/lighthouse.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.11.0",
@@ -26,6 +27,7 @@
     "@types/d3-selection": "3.0.14",
     "@types/d3-zoom": "3.0.9",
     "@types/node": "24.19.2",
+    "lighthouse": "12.6.1",
     "mdsvex": "0.12.8",
     "pyodide": "314.0.8",
     "svelte": "5.33.0",
