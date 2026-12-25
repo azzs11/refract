@@ -1,0 +1,491 @@
+# The names after \p that PCRE2 10.44 knows: utt_names in pcre2_ucptables.c.
+# `script` marks the ones that also work as \p{sc:NAME} and \p{scx:NAME}.
+adlam script
+adlm script
+aghb script
+ahex
+ahom script
+alpha
+alphabetic
+anatolianhieroglyphs script
+any
+arab script
+arabic script
+armenian script
+armi script
+armn script
+ascii
+asciihexdigit
+avestan script
+avst script
+bali script
+balinese script
+bamu script
+bamum script
+bass script
+bassavah script
+batak script
+batk script
+beng script
+bengali script
+bhaiksuki script
+bhks script
+bidial
+bidian
+bidib
+bidibn
+bidic
+bidicontrol
+bidics
+bidien
+bidies
+bidiet
+bidifsi
+bidil
+bidilre
+bidilri
+bidilro
+bidim
+bidimirrored
+bidinsm
+bidion
+bidipdf
+bidipdi
+bidir
+bidirle
+bidirli
+bidirlo
+bidis
+bidiws
+bopo script
+bopomofo script
+brah script
+brahmi script
+brai script
+braille script
+bugi script
+buginese script
+buhd script
+buhid script
+c
+cakm script
+canadianaboriginal script
+cans script
+cari script
+carian script
+cased
+caseignorable
+caucasianalbanian script
+cc
+cf
+chakma script
+cham script
+changeswhencasefolded
+changeswhencasemapped
+changeswhenlowercased
+changeswhentitlecased
+changeswhenuppercased
+cher script
+cherokee script
+chorasmian script
+chrs script
+ci
+cn
+co
+common script
+copt script
+coptic script
+cpmn script
+cprt script
+cs
+cuneiform script
+cwcf
+cwcm
+cwl
+cwt
+cwu
+cypriot script
+cyprominoan script
+cyrillic script
+cyrl script
+dash
+defaultignorablecodepoint
+dep
+deprecated
+deseret script
+deva script
+devanagari script
+di
+dia
+diacritic
+diak script
+divesakuru script
+dogr script
+dogra script
+dsrt script
+dupl script
+duployan script
+ebase
+ecomp
+egyp script
+egyptianhieroglyphs script
+elba script
+elbasan script
+elym script
+elymaic script
+emod
+emoji
+emojicomponent
+emojimodifier
+emojimodifierbase
+emojipresentation
+epres
+ethi script
+ethiopic script
+ext
+extendedpictographic
+extender
+extpict
+geor script
+georgian script
+glag script
+glagolitic script
+gong script
+gonm script
+goth script
+gothic script
+gran script
+grantha script
+graphemebase
+graphemeextend
+graphemelink
+grbase
+greek script
+grek script
+grext
+grlink
+gujarati script
+gujr script
+gunjalagondi script
+gurmukhi script
+guru script
+han script
+hang script
+hangul script
+hani script
+hanifirohingya script
+hano script
+hanunoo script
+hatr script
+hatran script
+hebr script
+hebrew script
+hex
+hexdigit
+hira script
+hiragana script
+hluw script
+hmng script
+hmnp script
+hung script
+idc
+idcontinue
+ideo
+ideographic
+ids
+idsb
+idsbinaryoperator
+idst
+idstart
+idstrinaryoperator
+imperialaramaic script
+inherited script
+inscriptionalpahlavi script
+inscriptionalparthian script
+ital script
+java script
+javanese script
+joinc
+joincontrol
+kaithi script
+kali script
+kana script
+kannada script
+katakana script
+kawi script
+kayahli script
+khar script
+kharoshthi script
+khitansmallscript script
+khmer script
+khmr script
+khoj script
+khojki script
+khudawadi script
+kits script
+knda script
+kthi script
+l
+l&
+lana script
+lao script
+laoo script
+latin script
+latn script
+lc
+lepc script
+lepcha script
+limb script
+limbu script
+lina script
+linb script
+lineara script
+linearb script
+lisu script
+ll
+lm
+lo
+loe
+logicalorderexception
+lower
+lowercase
+lt
+lu
+lyci script
+lycian script
+lydi script
+lydian script
+m
+mahajani script
+mahj script
+maka script
+makasar script
+malayalam script
+mand script
+mandaic script
+mani script
+manichaean script
+marc script
+marchen script
+masaramgondi script
+math
+mc
+me
+medefaidrin script
+medf script
+meeteimayek script
+mend script
+mendekikakui script
+merc script
+mero script
+meroiticcursive script
+meroitichieroglyphs script
+miao script
+mlym script
+mn
+modi script
+mong script
+mongolian script
+mro script
+mroo script
+mtei script
+mult script
+multani script
+myanmar script
+mymr script
+n
+nabataean script
+nagm script
+nagmundari script
+nand script
+nandinagari script
+narb script
+nbat script
+nchar
+nd
+newa script
+newtailue script
+nko script
+nkoo script
+nl
+no
+noncharactercodepoint
+nshu script
+nushu script
+nyiakengpuachuehmong script
+ogam script
+ogham script
+olchiki script
+olck script
+oldhungarian script
+olditalic script
+oldnortharabian script
+oldpermic script
+oldpersian script
+oldsogdian script
+oldsoutharabian script
+oldturkic script
+olduyghur script
+oriya script
+orkh script
+orya script
+osage script
+osge script
+osma script
+osmanya script
+ougr script
+p
+pahawhhmong script
+palm script
+palmyrene script
+patsyn
+patternsyntax
+patternwhitespace
+patws
+pauc script
+paucinhau script
+pc
+pcm
+pd
+pe
+perm script
+pf
+phag script
+phagspa script
+phli script
+phlp script
+phnx script
+phoenician script
+pi
+plrd script
+po
+prependedconcatenationmark
+prti script
+ps
+psalterpahlavi script
+qaac script
+qaai script
+qmark
+quotationmark
+radical
+regionalindicator
+rejang script
+ri
+rjng script
+rohg script
+runic script
+runr script
+s
+samaritan script
+samr script
+sarb script
+saur script
+saurashtra script
+sc
+sd
+sentenceterminal
+sgnw script
+sharada script
+shavian script
+shaw script
+shrd script
+sidd script
+siddham script
+signwriting script
+sind script
+sinh script
+sinhala script
+sk
+sm
+so
+softdotted
+sogd script
+sogdian script
+sogo script
+sora script
+sorasompeng script
+soyo script
+soyombo script
+space
+sterm
+sund script
+sundanese script
+sylo script
+sylotinagri script
+syrc script
+syriac script
+tagalog script
+tagb script
+tagbanwa script
+taile script
+taitham script
+taiviet script
+takr script
+takri script
+tale script
+talu script
+tamil script
+taml script
+tang script
+tangsa script
+tangut script
+tavt script
+telu script
+telugu script
+term
+terminalpunctuation
+tfng script
+tglg script
+thaa script
+thaana script
+thai script
+tibetan script
+tibt script
+tifinagh script
+tirh script
+tirhuta script
+tnsa script
+toto script
+ugar script
+ugaritic script
+uideo
+unifiedideograph
+unknown script
+upper
+uppercase
+vai script
+vaii script
+variationselector
+vith script
+vithkuqi script
+vs
+wancho script
+wara script
+warangciti script
+wcho script
+whitespace
+wspace
+xan
+xidc
+xidcontinue
+xids
+xidstart
+xpeo script
+xps
+xsp
+xsux script
+xuc
+xwd
+yezi script
+yezidi script
+yi script
+yiii script
+z
+zanabazarsquare script
+zanb script
+zinh script
+zl
+zp
+zs
+zyyy script
+zzzz script

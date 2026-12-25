@@ -15,6 +15,8 @@ pub mod js;
 #[allow(clippy::all)]
 pub mod js_props;
 #[allow(clippy::all)]
+pub mod pcre2;
+#[allow(clippy::all)]
 pub mod python;
 
 use crate::charset::CharSet;
@@ -60,6 +62,12 @@ pub fn fold_with(set: &CharSet, relation: &[(u32, &[u32])]) -> CharSet {
 /// CPython's `\w`, for word boundaries.
 pub fn python_word() -> &'static CharSet {
     static T: Table = Table::new(python::WORD);
+    T.get()
+}
+
+/// PCRE2's `\w`, for word boundaries.
+pub fn pcre2_word() -> &'static CharSet {
+    static T: Table = Table::new(pcre2::WORD);
     T.get()
 }
 
