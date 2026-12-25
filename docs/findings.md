@@ -90,6 +90,17 @@ behaviour rather than Refract bugs (plan §9, Gauntlet triage). Each entry has a
 - So the classic `(a+)+` is quadratic, not exponential, on the JDK: a loop costs n × (its body's
   work from one start). Refract models exactly this (ADR-0012).
 
+## CPython: alternatives of one character each are compiled into one class
+
+- Engine: CPython 3.15.2. Source: `_parse_sub` in `Lib/re/_parser.py`: if every alternative is one
+  literal or one class that is not negated, the branch becomes a set. Before that, what all alternatives
+  begin with is moved in front of them.
+- Effect: `^(\d|\w)*$` is linear in Python, though `^(\d|\d)*$` is exponential (the common prefix leaves
+  two empty alternatives), and so is `^((1)|\d)*$` (a group is not one character).
+- V8 does no such thing: `^(\d|\w)*$` is exponential there.
+- How Refract handles it: the ReDoS analysis merges the same alternatives. Found by recording the
+  curves of the web app, which refuses a curve of another class than predicted.
+
 ## V8: the linear fallback does not cover every pattern
 
 - Engine: V8 14.6 (Node 26.13.1) with `--enable-experimental-regexp-engine-on-excessive-backtracks`.

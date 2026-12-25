@@ -14,7 +14,9 @@
 //! distinct ε-paths between the same positions are two paths for the matcher (`(a*)*`). An ε-path
 //! that iterates a loop without consuming is skipped, as engines do. Unanchored search adds the
 //! engine's retry loop (a `Σ` state before the pattern). Look-arounds, back-references and
-//! anchors are ε (an over-approximation); states inside atomic groups and possessive quantifiers
+//! anchors are ε (an over-approximation), except that a negated look-behind of one character
+//! blocks a path on which the character just read is surely in its set, and the start of the text
+//! blocks every path that has read one (ADR-0020); states inside atomic groups and possessive quantifiers
 //! never pivot an ambiguity, because the engine does not backtrack into them.
 //!
 //! Every prediction comes with an attack `prefix · pump₁ⁿ · … · suffix` whose suffix makes the
@@ -25,7 +27,7 @@ use crate::alphabet::{Alphabet, BitSet};
 use crate::budget::Budget;
 use crate::charset::CharSet;
 use crate::error::{Error, Result, Span};
-use crate::ir::{Assertion, Node, NodeKind, Regex, Repeat};
+use crate::ir::{Assertion, Look, Node, NodeKind, Regex, Repeat};
 use crate::regular::Op;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -85,8 +87,19 @@ pub struct Prediction {
     /// The quantifier responsible, when known.
     pub span: Option<Span>,
     pub reason: String,
+    /// No loop is ambiguous. `Linear` alone may also mean that no attack was found.
+    pub unambiguous: bool,
     /// Positions in the analysed NFA.
     pub states: usize,
+}
+
+/// Engines whose matcher never backtracks, and why.
+pub fn never_backtracks(flavor: crate::Flavor) -> Option<&'static str> {
+    match flavor {
+        crate::Flavor::Go => Some("RE2-style automaton engine: linear time by design"),
+        crate::Flavor::Rust => Some("finite-automaton engine: linear time by design"),
+        _ => None,
+    }
 }
 
 // ------------------------------------------------------------------ backtracking NFA
@@ -104,10 +117,28 @@ enum S {
         atomic: bool,
         span: Span,
     },
+    /// A negated look-behind of one character: passes unless the last one read is in the set.
+    NotAfter(CharSet, usize),
     Accept,
 }
 
-struct Builder {
+/// The set of a look-behind that `NotAfter` can stand for.
+fn not_after(l: &Look) -> Option<CharSet> {
+    if !(l.behind && l.negated) || l.window_empty {
+        return None;
+    }
+    let set = match &l.sub.kind {
+        NodeKind::Literal(c) => CharSet::single(*c),
+        NodeKind::Class(set) => set.clone(),
+        _ => return None,
+    };
+    // The JDK may look at half a character outside the BMP, which need not be in the set.
+    (!l.units || !set.intersects(&CharSet::astral())).then_some(set)
+}
+
+struct Builder<'a> {
+    /// The pattern text, for CPython, whose compiler merges some alternatives.
+    python: Option<&'a str>,
     s: Vec<S>,
     atomic: u32,
     loops: Vec<Span>,
@@ -120,7 +151,30 @@ struct Builder {
     group_closures: u32,
 }
 
-impl Builder {
+/// CPython compiles alternatives that are all one character or a class into one class (`_parse_sub`
+/// in CPython 3.15), so `(\d|\w)*` has nothing to try twice. Not when a class is negated, and not when
+/// all are the same: those become a common prefix of empty alternatives.
+fn merged_by_python(xs: &[Node], pattern: &str) -> Option<CharSet> {
+    let mut sets = Vec::with_capacity(xs.len());
+    for x in xs {
+        let mut x = x;
+        let text = |n: &Node| pattern.get(n.span.start..n.span.end).unwrap_or("");
+        while let NodeKind::Group(g) = &x.kind
+            && text(x).starts_with("(?:")
+        {
+            x = &g.sub;
+        }
+        sets.push(match &x.kind {
+            NodeKind::Literal(c) => CharSet::single(*c),
+            NodeKind::Class(set) if text(x) != "." && !text(x).starts_with("[^") => set.clone(),
+            _ => return None,
+        });
+    }
+    let all = sets.iter().fold(CharSet::empty(), |a, b| a.union(b));
+    sets.iter().any(|s| *s != sets[0]).then_some(all)
+}
+
+impl Builder<'_> {
     fn push(&mut self, st: S) -> Result<usize> {
         if self.s.len() >= self.limit {
             return Err(Error::budget(format!(
@@ -145,9 +199,13 @@ impl Builder {
 
     fn build(&mut self, n: &Node, next: usize) -> Result<usize> {
         match &n.kind {
-            NodeKind::Empty | NodeKind::Assert(_) | NodeKind::Look(_) | NodeKind::Backref(..) => {
-                Ok(next)
-            }
+            NodeKind::Look(l) => match not_after(l) {
+                Some(set) => self.push(S::NotAfter(set, next)),
+                None => Ok(next),
+            },
+            // The start of the text: not after any character.
+            NodeKind::Assert(Assertion::TextStart) => self.push(S::NotAfter(CharSet::full(), next)),
+            NodeKind::Empty | NodeKind::Assert(_) | NodeKind::Backref(..) => Ok(next),
             NodeKind::Literal(c) => self.char(CharSet::single(*c), next, n.span),
             NodeKind::Class(set) => self.char(set.clone(), next, n.span),
             NodeKind::Concat(xs) => {
@@ -158,6 +216,9 @@ impl Builder {
                 Ok(k)
             }
             NodeKind::Alt(xs) => {
+                if let Some(set) = self.python.and_then(|p| merged_by_python(xs, p)) {
+                    return self.char(set, next, n.span);
+                }
                 let mut v = Vec::with_capacity(xs.len());
                 for x in xs {
                     v.push(self.build(x, next)?);
@@ -262,6 +323,8 @@ struct Nfa {
     /// Minterms of all sets, and each state's set as a minterm mask.
     alpha: Arc<Alphabet>,
     mask: Vec<BitSet>,
+    /// States from here on are the search loop's, not the pattern's.
+    pattern: usize,
 }
 
 impl Nfa {
@@ -297,7 +360,14 @@ impl Nfa {
 
 const CLOSURE_STEPS: u64 = 2_000_000;
 
-fn eliminate(b: &Builder, start: usize) -> Result<Nfa> {
+/// Does a path that has just read a character of `last` get past `NotAfter(set)`? Only a sure no
+/// is a no. `None`: nothing has been read.
+fn passes(last: Option<&CharSet>, set: &CharSet) -> bool {
+    last.is_none_or(|l| !l.is_subset(set))
+}
+
+/// `retry`: the pattern is searched for, so any text may come before it.
+fn eliminate(b: &Builder<'_>, start: usize, retry: bool) -> Result<Nfa> {
     let mut id: HashMap<usize, usize> = HashMap::new();
     let mut set = vec![CharSet::empty()];
     let mut atomic = vec![false];
@@ -317,59 +387,85 @@ fn eliminate(b: &Builder, start: usize) -> Result<Nfa> {
         }
     }
     let mut steps = 0u64;
+    let guards: Vec<&CharSet> =
+        b.s.iter()
+            .filter_map(|st| match st {
+                S::NotAfter(set, _) => Some(set),
+                _ => None,
+            })
+            .collect();
+    // Where a path can go depends on the last character only if there are look-behinds.
     let mut memo: HashMap<usize, Vec<(usize, u8)>> = HashMap::new();
-    let mut closure = |from: usize, steps: &mut u64| -> Result<Vec<(usize, u8)>> {
-        if let Some(v) = memo.get(&from) {
-            return Ok(v.clone());
-        }
-        let mut counts: HashMap<usize, u8> = HashMap::new();
-        let mut order = Vec::new();
-        let mut iterating = vec![false; b.s.len()];
-        // Explicit DFS: (node, next child index).
-        fn walk(
-            b: &Builder,
-            x: usize,
-            iterating: &mut [bool],
-            counts: &mut HashMap<usize, u8>,
-            order: &mut Vec<usize>,
-            steps: &mut u64,
-        ) -> Result<()> {
-            *steps += 1;
-            if *steps > CLOSURE_STEPS {
-                return Err(Error::budget("ReDoS ε-closure exceeded its step limit"));
+    let mut closure =
+        |from: usize, last: Option<&CharSet>, steps: &mut u64| -> Result<Vec<(usize, u8)>> {
+            if guards.is_empty()
+                && let Some(v) = memo.get(&from)
+            {
+                return Ok(v.clone());
             }
-            match &b.s[x] {
-                S::Char { .. } => {
-                    let c = counts.entry(x).or_insert_with(|| {
-                        order.push(x);
-                        0
-                    });
-                    *c = (*c + 1).min(2);
+            let mut counts: HashMap<usize, u8> = HashMap::new();
+            let mut order = Vec::new();
+            let mut iterating = vec![false; b.s.len()];
+            // Explicit DFS: (node, next child index).
+            #[allow(clippy::too_many_arguments)]
+            fn walk(
+                b: &Builder<'_>,
+                last: Option<&CharSet>,
+                x: usize,
+                iterating: &mut [bool],
+                counts: &mut HashMap<usize, u8>,
+                order: &mut Vec<usize>,
+                steps: &mut u64,
+            ) -> Result<()> {
+                *steps += 1;
+                if *steps > CLOSURE_STEPS {
+                    return Err(Error::budget("ReDoS ε-closure exceeded its step limit"));
                 }
-                S::Accept => {}
-                S::Eps(v) => {
-                    for &y in v {
-                        walk(b, y, iterating, counts, order, steps)?;
+                match &b.s[x] {
+                    S::Char { .. } => {
+                        let c = counts.entry(x).or_insert_with(|| {
+                            order.push(x);
+                            0
+                        });
+                        *c = (*c + 1).min(2);
+                    }
+                    S::Accept => {}
+                    S::NotAfter(set, next) => {
+                        if passes(last, set) {
+                            walk(b, last, *next, iterating, counts, order, steps)?;
+                        }
+                    }
+                    S::Eps(v) => {
+                        for &y in v {
+                            walk(b, last, y, iterating, counts, order, steps)?;
+                        }
+                    }
+                    S::Loop { body, exit } => {
+                        // Iterating again without consuming is an empty iteration: engines stop.
+                        if !iterating[x] {
+                            iterating[x] = true;
+                            walk(b, last, *body, iterating, counts, order, steps)?;
+                            iterating[x] = false;
+                        }
+                        walk(b, last, *exit, iterating, counts, order, steps)?;
                     }
                 }
-                S::Loop { body, exit } => {
-                    // Iterating again without consuming is an empty iteration: engines stop.
-                    if !iterating[x] {
-                        iterating[x] = true;
-                        walk(b, *body, iterating, counts, order, steps)?;
-                        iterating[x] = false;
-                    }
-                    walk(b, *exit, iterating, counts, order, steps)?;
-                }
+                Ok(())
             }
-            Ok(())
-        }
-        walk(b, from, &mut iterating, &mut counts, &mut order, steps)?;
-        let v: Vec<(usize, u8)> = order.iter().map(|x| (id[x], counts[x])).collect();
-        memo.insert(from, v.clone());
-        Ok(v)
-    };
-    let reaches_accept = |from: usize| -> bool {
+            walk(
+                b,
+                last,
+                from,
+                &mut iterating,
+                &mut counts,
+                &mut order,
+                steps,
+            )?;
+            let v: Vec<(usize, u8)> = order.iter().map(|x| (id[x], counts[x])).collect();
+            memo.insert(from, v.clone());
+            Ok(v)
+        };
+    let reaches_accept = |from: usize, last: Option<&CharSet>| -> bool {
         let mut seen = vec![false; b.s.len()];
         let mut st = vec![from];
         while let Some(x) = st.pop() {
@@ -378,6 +474,11 @@ fn eliminate(b: &Builder, start: usize) -> Result<Nfa> {
             }
             match &b.s[x] {
                 S::Accept => return true,
+                S::NotAfter(set, next) => {
+                    if passes(last, set) {
+                        st.push(*next);
+                    }
+                }
                 S::Eps(v) => st.extend(v.iter().copied()),
                 S::Loop { body, exit } => st.extend([*body, *exit]),
                 S::Char { .. } => {}
@@ -386,18 +487,35 @@ fn eliminate(b: &Builder, start: usize) -> Result<Nfa> {
         false
     };
     let mut fin = vec![false; set.len()];
-    fin[0] = reaches_accept(start);
+    let mut succ = vec![Vec::new(); set.len()];
+    fin[0] = reaches_accept(start, None);
+    succ[0] = closure(start, None, &mut steps)?;
     for (i, st) in b.s.iter().enumerate() {
-        if let S::Char { next, .. } = st {
-            fin[id[&i]] = reaches_accept(*next);
+        if let S::Char { next, set: cs, .. } = st {
+            let last = Some(cs);
+            fin[id[&i]] = reaches_accept(*next, last);
+            succ[id[&i]] = closure(*next, last, &mut steps)?;
         }
     }
-    let mut succ = vec![Vec::new(); set.len()];
-    succ[0] = closure(start, &mut steps)?;
-    for (i, st) in b.s.iter().enumerate() {
-        if let S::Char { next, .. } = st {
-            succ[id[&i]] = closure(*next, &mut steps)?;
+    let pattern = set.len();
+    if retry {
+        // The search loop: retrying at each position is a `Σ*` the pattern can overlap with. It is
+        // one state, or two when a look-behind can tell what was skipped.
+        let skipped = match guards.iter().find(|g| !g.is_full()) {
+            Some(g) => vec![CharSet::full().difference(g), (*g).clone()],
+            None => vec![CharSet::full()],
+        };
+        let states: Vec<(usize, u8)> = (0..skipped.len()).map(|k| (pattern + k, 1)).collect();
+        for s in &skipped {
+            let mut next = states.clone();
+            next.extend(closure(start, Some(s), &mut steps)?);
+            succ.push(next);
+            fin.push(reaches_accept(start, Some(s)));
         }
+        succ[0].extend(states);
+        atomic.extend(vec![false; skipped.len()]);
+        span.extend(vec![None; skipped.len()]);
+        set.extend(skipped);
     }
     Ok(Nfa {
         set,
@@ -407,6 +525,7 @@ fn eliminate(b: &Builder, start: usize) -> Result<Nfa> {
         fin,
         alpha: Arc::new(Alphabet::new(&[])),
         mask: Vec::new(),
+        pattern,
     })
 }
 
@@ -595,6 +714,7 @@ pub fn analyse(re: &Regex, op: Op, budget: &Budget) -> Result<Prediction> {
         attack: raw.attack,
         span: Some(span),
         reason: "the JDK remembers failed start positions of this loop, so it costs n × (its body's cost from one start)".into(),
+        unambiguous: false,
         states: raw.states,
     })
 }
@@ -651,11 +771,12 @@ fn body_cost(body: &Node, pumps: &[String], budget: &Budget) -> Result<Option<Bo
         loops: Vec::new(),
         limit: budget.max_nfa_states.min(20_000),
         max_repeat: budget.max_repeat,
+        python: None,
         java_memo: false,
         group_closures: 1, // inner loops are not memoised
     };
     let start = b.build(body, 0)?;
-    let mut nfa = eliminate(&b, start)?;
+    let mut nfa = eliminate(&b, start, false)?;
     // Only what the pumped text can feed the body.
     for set in nfa.set.iter_mut().skip(1) {
         *set = set.intersect(pumped);
@@ -728,31 +849,29 @@ fn body_cost(body: &Node, pumps: &[String], budget: &Budget) -> Result<Option<Bo
     Ok(Some(BodyCost::Degree(u32::from(looping))))
 }
 
-fn analyse_with(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<Prediction> {
+/// What the ambiguity analysis found, before any attack is built.
+struct Ambiguity {
+    nfa: Nfa,
+    /// The search loop is part of the NFA.
+    searching: bool,
+    /// Most severe first.
+    candidates: Vec<Candidate>,
+}
+
+fn ambiguity_of(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<Ambiguity> {
     let mut b = Builder {
         s: vec![S::Accept],
         atomic: 0,
         loops: Vec::new(),
         limit: budget.max_nfa_states.min(20_000),
         max_repeat: budget.max_repeat,
+        python: (re.flavor == crate::Flavor::Python).then_some(re.pattern.as_str()),
         java_memo,
         group_closures: 0,
     };
     let start = b.build(&re.root, 0)?;
-    let mut nfa = eliminate(&b, start)?;
-    // The search loop: retrying at each position is a `Σ*` the pattern can overlap with.
     let searching = op == Op::Search && !re.quirks.sticky && !anchored_at_start(&re.root);
-    if searching {
-        let p = nfa.set.len();
-        nfa.set.push(CharSet::full());
-        nfa.atomic.push(false);
-        nfa.span.push(None);
-        let mut s = vec![(p, 1)];
-        s.extend(nfa.succ[0].iter().copied());
-        nfa.succ.push(s);
-        nfa.fin.push(nfa.fin[0]);
-        nfa.succ[0].push((p, 1));
-    }
+    let mut nfa = eliminate(&b, start, searching)?;
     nfa.finish();
     let states = nfa.set.len();
     let comp = sccs(states, &|x| nfa.succ[x].iter().map(|e| e.0).collect());
@@ -767,17 +886,31 @@ fn analyse_with(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<
     // Candidates, most severe first: the EDA witness, then IDA chains from longest to single
     // links. The first whose attack can be made to fail wins (a long chain may only pump
     // characters that always end in a match: `(.*a){12}`).
-    let mut cands: Vec<Candidate> = Vec::new();
+    let mut candidates: Vec<Candidate> = Vec::new();
     if let Some((p, pumps, why)) = eda(&nfa, &comp, budget)? {
-        cands.push((Growth::Exponential, p, pumps, why));
+        candidates.push((Growth::Exponential, p, pumps, why));
     }
     for (chain, pumps) in ida(&nfa, &comp, &cyclic, budget)? {
         let why = format!(
             "{} overlapping loops in sequence: each split of the pumped part is tried",
             chain.len()
         );
-        cands.push((Growth::Polynomial(chain.len() as u32), chain[0], pumps, why));
+        candidates.push((Growth::Polynomial(chain.len() as u32), chain[0], pumps, why));
     }
+    Ok(Ambiguity {
+        nfa,
+        searching,
+        candidates,
+    })
+}
+
+fn analyse_with(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<Prediction> {
+    let Ambiguity {
+        nfa,
+        searching,
+        candidates: mut cands,
+    } = ambiguity_of(re, op, budget, java_memo)?;
+    let states = nfa.set.len();
     let Some(top) = cands.first().map(|c| c.0) else {
         return Ok(Prediction {
             growth: Growth::Linear,
@@ -785,6 +918,7 @@ fn analyse_with(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<
             span: None,
             reason: "no ambiguous loop: each character is read in at most one way per position"
                 .into(),
+            unambiguous: true,
             states,
         });
     };
@@ -819,7 +953,7 @@ fn analyse_with(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<
             pumps.truncate(1);
         }
         let span = nfa.span[pivot];
-        let prefix = if pivot == 0 || (searching && pivot == states - 1) {
+        let prefix = if pivot == 0 || pivot >= nfa.pattern {
             Some(String::new())
         } else {
             word_between(&nfa, 0, pivot, &|_| true)
@@ -854,6 +988,7 @@ fn analyse_with(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<
                 }),
                 span,
                 reason: why,
+                unambiguous: false,
                 states,
             });
         }
@@ -874,6 +1009,7 @@ fn analyse_with(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<
                 top.name()
             )
         },
+        unambiguous: false,
         states,
     })
 }
@@ -1417,6 +1553,42 @@ mod tests {
     }
 
     #[test]
+    fn cpython_merges_single_characters() {
+        // Measured on CPython 3.15.
+        for p in [
+            r"^(\d|\w)*$",
+            r"^(1|\d)*$",
+            r"^(\D|\d|\w)*$",
+            r"^(?:(?:1)|\d)*$",
+            r"(?i)^(1|\w)*$",
+            r"^([\w]|[\d])*$",
+        ] {
+            assert_eq!(
+                growth(Flavor::Python, p, Op::Search).0,
+                Growth::Linear,
+                "{p}"
+            );
+        }
+        for p in [
+            r"^(1|1)*$",
+            r"^(\d|\d)*$",
+            r"^((1)|\d)*$",
+            r"^(\w|\d|)*$",
+            r"^(1|(?i:\d))*$",
+        ] {
+            assert_eq!(
+                growth(Flavor::Python, p, Op::Search).0,
+                Growth::Exponential,
+                "{p}"
+            );
+        }
+        assert_eq!(
+            growth(Flavor::JavaScript, r"^(\d|\w)*$", Op::Search).0,
+            Growth::Exponential
+        );
+    }
+
+    #[test]
     fn jdk_loop_memo() {
         let g = |p: &str| growth(Flavor::Java, p, Op::FullMatch).0;
         // Measured on JDK 25 (docs/findings.md): memoised loops cost n × body.
@@ -1497,6 +1669,34 @@ mod tests {
         // The JS trim shape: the attack needs a non-space first.
         let (g, a) = growth(Flavor::Python, r"^\s+|\s+$", Op::Search);
         assert_eq!(g, Growth::Polynomial(2), "{a:?}");
+    }
+
+    #[test]
+    fn a_look_behind_can_stop_the_retries() {
+        for f in [Flavor::Python, Flavor::JavaScript, Flavor::Java] {
+            let g = |p: &str| growth(f, p, Op::Search).0;
+            // Measured linear on CPython 3.15, V8 14.6 and JDK 25.
+            for p in [
+                r"(?<!\s)\s+$",
+                r"^\s+|(?<!\s)\s+$",
+                r"(?<!a)a+b",
+                r"(?<!\d)\d+x",
+                r"^\s+|a",
+                r"(?:^|(?<!\d))\d+x",
+            ] {
+                assert_eq!(g(p), Growth::Linear, "{f} {p}");
+            }
+            // These do not rule the retries out.
+            for p in [
+                r"(?<!a)\s+$",
+                r"(?<!\t)\s+$",
+                r"(?<=\s)\s+$",
+                r"(?<!\s\s)\s+$",
+                r"(?<!x)\s*(?<!y)\s+$",
+            ] {
+                assert!(matches!(g(p), Growth::Polynomial(_)), "{f} {p}");
+            }
+        }
     }
 
     #[test]
