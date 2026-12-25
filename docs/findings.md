@@ -42,6 +42,19 @@ behaviour rather than Refract bugs (plan §9, Gauntlet triage). Each entry has a
 - How Refract handles it: the base-character scan in Java's `\b` only passes BMP characters
   (`regular::java_word_boundary`, `interp::java_base_before`).
 
+## JDK: the reach of a look-behind overflows
+
+- Engine: JDK 25.0.5.1. `(?<=xa*)c` finds `c` in `xaac`; `(?<=xa*b*)c` does not in `xaabbc`, nor in
+  `xc`; and `(?<=xa*)c|😀` no longer finds it in `xaac`. `(?<=x?y?a*)c` finds `c` in `ac`, not in `c`.
+- Cause (Pattern.java, jdk-25-ga): an unbounded greedy loop over one character adds `MAX_REPS`
+  (2³¹−1) to the maximum length of the look-behind and leaves it valid, so the sum wraps to a negative
+  number. `Behind.match` starts at `i - rmax`, which wraps back to no limit in the first case and lies
+  behind `i` in the second. `BehindS`, used when the pattern text has a supplementary character
+  after the look-behind opens, counts `-rmax` characters and gets zero.
+- How Refract handles it: modelled (`flavor::java::window`), except where the reach depends on the
+  position, which is reported as unsupported. Until UI5 the first case was wrongly predicted never to
+  match. Found by the probes of `spec/constructs.json`; checked by `lookbehinds_match_java`.
+
 ## JDK: failed start positions of the outermost greedy group loop are remembered
 
 - Engine: JDK 25.0.5.1. Source: `Pattern.compile()` (jdk-25-ga) sets `Loop.posIndex` for the

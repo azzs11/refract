@@ -67,7 +67,8 @@ impl Re {
         Re::star(Re::Set(CharSet::full()))
     }
 
-    /// True when the term contains a look-behind (only the derivative engine handles those).
+    /// True when the term contains a look-behind, so that what it matches depends on the input
+    /// before it.
     pub fn has_behind(&self) -> bool {
         match self {
             Re::Behind { .. } => true,
@@ -75,6 +76,19 @@ impl Re {
             Re::Concat(xs) | Re::Alt(xs) | Re::And(xs) => xs.iter().any(Re::has_behind),
             Re::Repeat(r, _, _) | Re::Not(r) => r.has_behind(),
             Re::Fix { body, .. } => body.has_behind(),
+        }
+    }
+
+    /// The body of every look-behind in the term.
+    pub fn collect_behinds(&self, out: &mut Vec<Re>) {
+        match self {
+            Re::Behind { sub, .. } => out.push(sub.as_ref().clone()),
+            Re::Nothing | Re::Eps | Re::Set(_) | Re::Var(_) => {}
+            Re::Concat(xs) | Re::Alt(xs) | Re::And(xs) => {
+                xs.iter().for_each(|x| x.collect_behinds(out));
+            }
+            Re::Repeat(r, _, _) | Re::Not(r) => r.collect_behinds(out),
+            Re::Fix { body, .. } => body.collect_behinds(out),
         }
     }
 

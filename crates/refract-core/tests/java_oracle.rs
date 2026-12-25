@@ -213,6 +213,41 @@ proptest! {
     }
 }
 
+/// A regex around a look-behind, whose reach Java works out from the lengths of its parts.
+fn lookbehind() -> impl Strategy<Value = String> {
+    let atom =
+        prop::sample::select(&["a", "b", ".", "[ab]", "(?:ab)", "(?:a|bb)", "😀", "\\b"][..]);
+    let count = prop::sample::select(
+        &[
+            "", "", "", "*", "+", "?", "{2}", "{1,2}", "{2,}", "*?", "*+",
+        ][..],
+    );
+    let part = (atom, count).prop_map(|(a, c)| format!("{a}{c}"));
+    let open = prop::sample::select(&["(?<=", "(?<!"][..]);
+    let after = prop::sample::select(&["", "a", "b", ".", "😀"][..]);
+    (open, prop::collection::vec(part, 1..5), after)
+        .prop_map(|(open, parts, after)| format!("{open}{}){after}", parts.concat()))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(cases(20_000)))]
+
+    #[test]
+    fn lookbehinds_match_java(
+        p in lookbehind(),
+        hay in prop::collection::vec("[ab😀]{0,6}", 1..12),
+    ) {
+        check_acceptance(&p)?;
+        let Ok(ir) = parse(Flavor::Java, &p) else { return Ok(()) };
+        // The gap named in spec/flavours/java.md: without a supplementary character in the
+        // pattern the JDK counts UTF-16 units, and the model counts characters.
+        let hay: Vec<String> = if p.contains('😀') { hay } else { hay.iter().map(|h| h.replace('😀', "")).collect() };
+        for (op, oop) in [(Op::FullMatch, OOp::Full), (Op::Search, OOp::Search)] {
+            interp_check(&ir, op, oop, &hay)?;
+        }
+    }
+}
+
 /// Edge cases probed on JDK 25 (see spec/flavours/java.md).
 #[test]
 fn known_cases() {

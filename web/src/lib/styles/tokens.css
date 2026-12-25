@@ -28,6 +28,7 @@
     --text-12: 12px;
     --text-14: 14px;
     --text-16: 16px;
+    --text-18: 18px;
     --text-20: 20px;
     --text-28: 28px;
     --text-40: 40px;
@@ -55,6 +56,7 @@
     --prism-col: 120px;
     --lane-h: 72px;
     --text-max: 720px;
+    --wide-max: 1080px;
     --grid-step: 24px;
 
     /* Motion */
@@ -115,6 +117,43 @@
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  /* A page to read: Learn, Engines, About. */
+  .prose {
+    max-width: calc(var(--text-max) + 2 * var(--s-6));
+    margin: 0 auto;
+    padding: var(--s-8) var(--s-6) var(--s-12);
+    font-family: var(--font-serif);
+    font-size: var(--text-18);
+    line-height: var(--leading-prose);
+  }
+  .prose.wide {
+    max-width: calc(var(--wide-max) + 2 * var(--s-6));
+  }
+  .prose > p {
+    max-width: var(--text-max);
+  }
+  .prose h1 {
+    font-size: var(--text-40);
+    line-height: 1.2;
+  }
+  .prose h2 {
+    margin-top: var(--s-8);
+    font-size: var(--text-20);
+  }
+  .prose li {
+    margin: var(--s-2) 0;
+  }
+  .prose a {
+    color: var(--focus);
+  }
+  .prose code {
+    font-size: 0.85em;
+  }
+  .prose .hint {
+    color: var(--ink-muted);
+    font-family: var(--font-ui);
+    font-size: var(--text-12);
   }
   .visually-hidden {
     position: absolute;

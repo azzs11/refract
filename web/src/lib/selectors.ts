@@ -68,7 +68,7 @@ function groupsDiffer(x: TestOutcome[], y: TestOutcome[]): number {
 }
 
 const proof = (crossChecked: boolean): Evidence =>
-  crossChecked ? { level: "proved", label: "Proved for all strings" } : { level: "proved", label: "Proved, one construction" };
+  crossChecked ? { level: "proved", label: "Proved for all strings" } : { level: "proved", label: "Proved, one construction", caveat: "The second automaton construction could not repeat the proof" };
 
 type Answered = EngineResult & { tests: TestOutcome[] };
 

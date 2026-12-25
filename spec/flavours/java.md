@@ -14,11 +14,11 @@ the parser is a port of its `sequence`, `atom`, `closure`, `escape`, `clazz`, `r
 | Aspect | Java |
 |---|---|
 | Matching | backtracking, leftmost-first |
-| `.` | any char except `\n \r \u0085    `; `(?d)`: except `\n`; `(?s)`: any |
-| `$`, `\Z` | end, or before a final `\r\n` or single final `\n \r \u0085    ` (never between `\r\n`) |
+| `.` | any char except `\n \r \u0085 \u2028 \u2029`; `(?d)`: except `\n`; `(?s)`: any |
+| `$`, `\Z` | end, or before a final `\r\n` or single final `\n \r \u0085 \u2028 \u2029` (never between `\r\n`) |
 | `(?m)^` | start or after a terminator (not between `\r\n`), **never at the very end** (so not on `""`) |
 | `(?m)$` | before any terminator (not between `\r\n`) or at the end |
-| `\d \w \s` | ASCII; `\s` = `[ \t\n\x0B\f\r]`; `\h`, `\v` (vertical whitespace, *not* VT), `\R` = `\r\n` or one of `[\n\x0B\f\r\x85  ]` |
+| `\d \w \s` | ASCII; `\s` = `[ \t\n\x0B\f\r]`; `\h`, `\v` (any vertical white space, not only VT), `\R` = `\r\n` or one of `[\n\x0B\f\r\x85\u2028\u2029]` |
 | `\b` | ASCII word char, **or a non-spacing mark following a Unicode letter/digit** |
 | `(?i)` | ASCII-only; `(?iu)`: per-char `toLowerCase(toUpperCase(c))` comparison for literals, `c ∨ toUpperCase(c) ∨ toLowerCase(toUpperCase(c)) ∈ range` for ranges; predicates (`\w`, `\p`) are never case-folded |
 
@@ -53,6 +53,16 @@ When no predicate is outside the JDK's `BmpCharPredicate`s and the pattern text 
 characters, `find()` advances one UTF-16 unit at a time and so also tries positions inside
 surrogate pairs (`\B` matches there). Refract ports `hasSupplementary` and models this. `\b`'s
 base-character scan walks UTF-16 units and stops at an astral base (docs/findings.md).
+
+## Look-behind
+
+The body needs a maximum length: a loop over a group (`(?<=(?:ab)*)`) is an error. An unbounded greedy
+loop over one character is accepted, and its length overflows an `int`: `(?<=xa*)` then has no limit,
+while `(?<=xa*b*)` never matches (docs/findings.md).
+
+Known gap: unless the pattern has a supplementary character, the JDK counts the length in UTF-16
+units, and Refract counts characters. The two can differ when the look-behind has to pass a character
+outside the BMP: `(?<=..)` finds nothing in `😀😀`.
 
 ## Not analysed yet (reported as unsupported)
 

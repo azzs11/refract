@@ -1,18 +1,13 @@
 <!-- How sure we are (spec: Evidence levels): exactly one level per verdict. -->
 <script lang="ts">
+  import { EVIDENCE } from "$lib/evidence";
   import type { Evidence } from "$lib/types";
 
   let { evidence }: { evidence: Evidence } = $props();
-  const TIP: Record<Evidence["level"], string> = {
-    proved: "The models of the two engines accept exactly the same strings. One construction: the second automaton construction does not support ^ or look-behind, so it could not repeat the proof",
-    confirmed: "Replayed on the real engine in this browser",
-    recorded: "The real engine was run by CI on this pinned version",
-    bounded: "Checked for all strings up to this length (not regular, so not proved)",
-    tested: "No difference in the strings tried; not a proof",
-  };
+  const tip = $derived([EVIDENCE[evidence.level].means, ...(evidence.caveat ? [evidence.caveat] : [])].join(". "));
 </script>
 
-<span class={`evidence ${evidence.level}`} title={TIP[evidence.level]}>{evidence.label}</span>
+<span class={`evidence ${evidence.level}`} title={tip}>{evidence.label}</span>
 
 <style>
   .evidence {

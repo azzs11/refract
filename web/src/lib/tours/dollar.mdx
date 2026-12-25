@@ -1,0 +1,82 @@
+---
+title: Why $ is not the end
+about: A check for digits that lets a newline through in two of four languages, and how to write it so that it does not.
+steps:
+  - part: tests
+    state: { regex: '^[0-9]+$', tests: ["123\n"] }
+    matches: [python, java]
+    try:
+      label: Remove the newline
+      state: { regex: '^[0-9]+$', tests: ["123"] }
+      matches: [js, python, go, java]
+  - part: lanes
+    state: { regex: '^[0-9]+$', tests: ["123\n"] }
+    matches: [python, java]
+    try:
+      label: Put a letter after the newline
+      state: { regex: '^[0-9]+$', tests: ["123\nx"] }
+      matches: []
+  - part: spectrum
+    state: { regex: '^[0-9]+$', tests: ["123\n"] }
+    matches: [python, java]
+    try:
+      label: Capture the digits
+      state: { regex: '^([0-9]+)$', tests: ["123\n"] }
+      matches: [python, java]
+  - part: tests
+    state: { regex: '^[0-9]+$', tests: ["123\n\n"] }
+    matches: []
+    try:
+      label: End with a carriage return
+      state: { regex: '^[0-9]+$', tests: ["123\r"] }
+      matches: [java]
+  - part: flags
+    state: { regex: '^[0-9]+$', flags: m, tests: ["123\nabc"] }
+    matches: [js, python, go, java]
+    try:
+      label: Switch the flag off
+      state: { regex: '^[0-9]+$', tests: ["123\nabc"] }
+      matches: []
+  - part: operation
+    state: { regex: '[0-9]+', operation: full, tests: ["123\n"] }
+    matches: []
+    try:
+      label: Write \d instead of [0-9]
+      state: { regex: '\d+', operation: full, tests: ["123\n"] }
+      matches: []
+---
+
+<script>
+  import Step from "$lib/components/TourStep.svelte";
+</script>
+
+<Step>
+
+The regex `^[0-9]+$` looks like a check for digits and nothing else. The test string is `123` with a newline after it, drawn as ↵: what you get when a line is read from a file.
+
+</Step>
+<Step>
+
+Python and Java let the string through, JavaScript and Go do not. In Python and Java `$` also matches just before a newline that ends the text; in JavaScript and Go it matches only at the very end.
+
+</Step>
+<Step>
+
+Here is what was matched: the three digits, but not the newline. The check passes, and the string you go on with still has the newline in it.
+
+</Step>
+<Step>
+
+`$` forgives one line ending, not two, so here no engine matches. What counts as a line ending differs as well: for Python only the newline, for Java also a carriage return and a few others.
+
+</Step>
+<Step>
+
+With the multiline flag `m`, `$` matches at the end of every line. Now all four engines find a match, whatever the other lines hold.
+
+</Step>
+<Step>
+
+To check a whole string, ask for a full match and leave the anchors out: `re.fullmatch` in Python, `matches()` in Java, `\A(?:…)\z` in Go, `^(?:…)$` in JavaScript. The lanes now say Proved: the engines agree on every string, not only on this one.
+
+</Step>

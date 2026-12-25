@@ -9,6 +9,8 @@ export interface CoreError {
   message: string;
   /** Bytes in the pattern text. */
   span?: [number, number];
+  /** Which of two patterns it is about. */
+  side?: "a" | "b";
 }
 
 export type Reply<T> = ({ ok: true } & T) | { ok: false; error: CoreError };
@@ -18,6 +20,47 @@ export type RelationReply = Reply<
   | { relation: "bounded"; max_len: number }
   | { relation: "differs"; witness: string; a_matches: boolean }
 >;
+
+export interface GraphState {
+  /** The text may end here. In a product: exactly one side matches here. */
+  accepting: boolean;
+  /** In a product, whether each side matches here. */
+  sides: [boolean, boolean] | null;
+}
+
+export interface GraphEdge {
+  from: number;
+  to: number;
+  /** "empty" and "conditional" read nothing. */
+  kind: "read" | "empty" | "conditional";
+  label: string;
+}
+
+/** Where the text is after `read` (null: before its first character). */
+export interface GraphStep {
+  read: string | null;
+  states: number[];
+  /** Indices of the edges just taken. */
+  edges: number[];
+  /** The derivative of the regex by the text so far, when it is short enough to show. */
+  rest: string | null;
+}
+
+export interface Graph {
+  start: number;
+  /** States that decide nothing were left out. */
+  omitted: boolean;
+  states: GraphState[];
+  edges: GraphEdge[];
+  steps: GraphStep[];
+}
+
+export interface TreeNode {
+  parent: number | null;
+  label: string;
+  /** Bytes in the pattern text. */
+  span: [number, number];
+}
 
 /** A pattern as one engine writes it, flags included (see patterns.ts). */
 export interface CorePattern {
@@ -50,6 +93,19 @@ export class Core {
 
   relate(a: CorePattern, b: CorePattern, op: string) {
     return this.#call<RelationReply>("relate", [a.flavour, a.text, b.flavour, b.text, op]);
+  }
+
+  tree(p: CorePattern) {
+    return this.#call<Reply<{ nodes: TreeNode[] }>>("lens_tree", [p.flavour, p.text]);
+  }
+
+  automaton(kind: "nfa" | "dfa", p: CorePattern, op: string, input: string) {
+    return this.#call<Reply<{ graph: Graph }>>("lens_automaton", [kind, p.flavour, p.text, op, input]);
+  }
+
+  /** Follows `input`, or the witness (a shortest string only one side matches) when null. */
+  product(a: CorePattern, b: CorePattern, op: string, input: string | null) {
+    return this.#call<Reply<{ graph: Graph; witness: string | null }>>("lens_product", [a.flavour, a.text, b.flavour, b.text, op, JSON.stringify(input)]);
   }
 
   /** Stops whatever is running; its promises reject. */

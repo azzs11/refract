@@ -1,6 +1,6 @@
 //! The context-aware derivative engine (ADR-0008) against the direct set-based semantics, on
-//! random terms with look-behind atoms. The Thompson engine has no look-behind, so the naive
-//! matcher is the independent second implementation here.
+//! random terms with look-behind atoms. The Thompson engine, whose look-behinds are guarded
+//! ε-edges, must agree with both.
 
 mod common;
 
@@ -31,6 +31,24 @@ proptest! {
             prop_assert_eq!(m.accepts(s), want, "{:?} for {}", s, re);
             prop_assert_eq!(min.accepts(s), want, "minimised, {:?} for {}", s, re);
         }
+    }
+
+    /// The second construction, on its own and against the first.
+    #[test]
+    fn thompson_agrees_on_behinds(re in arb_re_with_behind(), inputs in prop::collection::vec(arb_input(), 1..10)) {
+        let budget = Budget::small().start();
+        let alpha = alphabet_for(&[&re]);
+        let (t, d) = match (dfa(&re, &alpha, Engine::Thompson, &budget), dfa(&re, &alpha, Engine::Derivative, &budget)) {
+            (Ok(t), Ok(d)) => (t, d),
+            (Err(e), _) | (_, Err(e)) => {
+                prop_assert_eq!(e.kind, ErrorKind::Budget, "{}", e.message);
+                return Ok(());
+            }
+        };
+        for s in &inputs {
+            prop_assert_eq!(t.accepts(s), re.matches_naive(s), "{:?} for {}", s, re);
+        }
+        prop_assert_eq!(hopcroft(&t).canonical(), hopcroft(&d).canonical(), "{}", re);
     }
 
     #[test]

@@ -5,6 +5,40 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — web app UI5 (Learn, Engines, About)
+- A guided tour, *Why $ is not the end*, that sets up the real Bench step by step, points at one part
+  of it and suggests a change. Its claims are tested against the engines
+  ([ADR-0018](docs/adr/0018-learn-and-engines.md)).
+- `/engines`: which constructs each pinned engine has, rejects, or accepts with another meaning, as
+  the engines answered to `spec/constructs.json`; CI repeats the run. Below it, the semantics notes.
+- `/about`: the method, the five levels of evidence, what is not claimed, privacy, references, and
+  every library in the site with its licence.
+
+### Fixed
+- Java: a look-behind that ends in an unbounded loop over one character, such as `(?<=xa*)`, was
+  predicted never to match. The JDK's length overflows there and wraps back to no limit
+  ([docs/findings.md](docs/findings.md)).
+- The note on *Proved, one construction* no longer says that `^` is the reason.
+
+### Added — web app UI4 (the Lens)
+- `/lens` shows the regex as a parse tree, a Thompson NFA, a minimal DFA, or the product of two
+  engines, laid out by ELK in a worker ([ADR-0017](docs/adr/0017-lens.md)). Edges are labelled in
+  the pattern's own words, such as `\d of Python except \d of JavaScript`.
+- The path of a string is lit, and a stepper walks it with a caption: the derivative at each step,
+  the states of the NFA, or which of the two engines matches.
+- Pan and zoom by drag, buttons or keys; SVG and DOT files; the same as a table. Above 60 states
+  there is a summary instead of a picture.
+- "Open in Lens" on the witness card, the key `l`, and links that carry the state between pages.
+- `refract_core::lens`, checked step by step against the reference interpreter.
+
+### Changed
+- The Thompson construction supports look-behind, so `^`, `\b` and `(?<=…)` no longer keep it from
+  repeating a proof: such lanes now say *Proved for all strings*
+  ([ADR-0008](docs/adr/0008-lookaround-construction.md)).
+
+### Removed
+- The WebAssembly function `dfa`, replaced by `lens_automaton`, and `Store::show`.
+
 ### Added — web app UI3 (real engines)
 - CPython runs in the browser (Pyodide, loaded only when it is needed, no third-party requests),
   with the runner the oracles use. Its version is shown, and the page says so if it contradicts

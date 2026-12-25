@@ -8,6 +8,8 @@ export class BenchStore {
   state = $state<BenchState>(normalize(DEFAULT_STATE));
   /** Why the current link could not be used as given; null when it was fine. */
   linkError = $state<string | null>(null);
+  /** The state is the link's. Until then it is the default, as on the prerendered page. */
+  connected = $state(false);
 
   /** Starts syncing with `window.location`. Returns the function that stops it. */
   connect(win: Window): () => void {
@@ -17,6 +19,7 @@ export class BenchStore {
       this.linkError = d.error;
     };
     load();
+    this.connected = true;
     win.addEventListener("hashchange", load);
     return () => win.removeEventListener("hashchange", load);
   }

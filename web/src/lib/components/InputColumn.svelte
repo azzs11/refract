@@ -7,7 +7,8 @@
   import { CASES, caseOf, caseState, specHref } from "$lib/cases";
   import { flagReach } from "$lib/core/patterns";
   import type { Diagnostic } from "$lib/core/session.svelte";
-  import type { Flavour, Operation } from "$lib/types";
+  import { OPERATIONS } from "$lib/operations";
+  import type { Flavour } from "$lib/types";
   import EngineShape from "./EngineShape.svelte";
   import InvisibleText from "./InvisibleText.svelte";
 
@@ -24,11 +25,6 @@
     { id: "python", label: "Python re" },
     { id: "go", label: "Go (RE2)" },
     { id: "java", label: "Java" },
-  ];
-  const OPS: { id: Operation; label: string }[] = [
-    { id: "full", label: "Full match" },
-    { id: "search", label: "Search" },
-    { id: "start", label: "Match at start" },
   ];
   const FLAG_NAMES: Record<string, string> = {
     i: "ignore case", m: "multiline", s: "dot matches newline", x: "verbose", u: "Unicode",
@@ -69,7 +65,7 @@
     </select>
   </label>
 
-  <div class="field">
+  <div class="field" data-part="regex">
     <label class="label" for="regex">Regex <kbd>/</kbd> <span class="muted">(Enter runs, Shift+Enter adds a line)</span></label>
     <textarea id="regex" class="code editor" class:invalid={diagnostic && !diagnostic.unsupported} aria-invalid={diagnostic !== null && !diagnostic.unsupported} aria-describedby={diagnostic ? "regex-problem" : undefined} onkeydown={onRegexKey} bind:this={regexInput} value={bench.regex} oninput={(e) => dispatch({ type: "regex", value: e.currentTarget.value })} {rows} spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
     {#if diagnostic}
@@ -80,16 +76,16 @@
     {/if}
   </div>
 
-  <fieldset class="field">
+  <fieldset class="field" data-part="operation">
     <legend class="label">Operation</legend>
     <div class="segmented">
-      {#each OPS as o (o.id)}
+      {#each OPERATIONS as o (o.id)}
         <label class:on={bench.operation === o.id}><input type="radio" name="operation" value={o.id} checked={bench.operation === o.id} onchange={() => dispatch({ type: "operation", value: o.id })} />{o.label}</label>
       {/each}
     </div>
   </fieldset>
 
-  <details class="field flags">
+  <details class="field flags" data-part="flags">
     <summary><span class="label">Flags</span> <span class="muted">{bench.flags === "" ? "none" : bench.flags}</span></summary>
     <div class="flag-list">
       {#each FLAGS[bench.flavour] as f (f)}
@@ -98,7 +94,7 @@
     </div>
   </details>
 
-  <div class="field">
+  <div class="field" data-part="tests">
     <div class="label-row">
       <span class="label" id="tests-label">Test strings <span class="muted">({ESCAPE_HINT})</span></span>
       <span class="tools">
