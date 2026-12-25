@@ -404,6 +404,23 @@ fn window(info: Info, supplementary: bool) -> Window {
     }
 }
 
+/// Without a supplementary character in the pattern, a look-behind can start inside a surrogate
+/// pair, and it matters whether a class holds the second half. That is unknown for the few
+/// properties about surrogates or unassigned characters.
+fn surrogates_unknown(body: &Node, pattern: &str) -> bool {
+    let mut unknown = false;
+    body.walk(&mut |m| {
+        if let NodeKind::Class(s) = &m.kind {
+            unknown |= s.has_surrogates().is_none();
+        }
+    });
+    let text = pattern
+        .get(body.span.start..body.span.end)
+        .unwrap_or(pattern)
+        .to_ascii_lowercase();
+    unknown || (text.contains("\\p") && (text.contains("cs}") || text.contains("surrogate")))
+}
+
 /// Applies Java's compile-time look-behind check and records each look-behind's window.
 fn study_lookbehinds(n: &mut Node, pattern: &str) -> Result<()> {
     match &mut n.kind {
@@ -423,6 +440,13 @@ fn study_lookbehinds(n: &mut Node, pattern: &str) -> Result<()> {
                 let supplementary = pattern
                     .get(n.span.start..)
                     .is_some_and(|rest| rest.chars().any(|c| c > '\u{FFFF}'));
+                l.units = !supplementary;
+                if l.units && surrogates_unknown(&l.sub, pattern) {
+                    return Err(Error::unsupported(
+                        n.span,
+                        "a look-behind over a class that may hold surrogates is not analysed yet",
+                    ));
+                }
                 match window(i, supplementary) {
                     Window::Lengths(min, max) => l.window = Some((min, max)),
                     Window::Empty => l.window_empty = true,
@@ -944,7 +968,7 @@ impl<'a> Parser<'a> {
                 }
                 0x2E => {
                     self.next();
-                    self.note_bmp(false); // DOT / ALL / UNIXDOT are CharPredicates
+                    // Not `newCharProperty`: a dot does not ask for the supplementary-aware search.
                     Node::new(NodeKind::Class(self.dot()), self.span_from(at))
                 }
                 0x7C | 0x29 => break,
@@ -1791,6 +1815,7 @@ impl<'a> Parser<'a> {
                     negated,
                     window: None,
                     window_empty: false,
+                    units: false,
                 }),
                 span,
             ),

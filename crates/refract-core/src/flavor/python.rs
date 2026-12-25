@@ -856,6 +856,7 @@ impl<'a> Parser<'a> {
                             negated,
                             window: None,
                             window_empty: false,
+                            units: false,
                         }),
                         self.span_from(start),
                     )));

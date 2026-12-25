@@ -215,8 +215,12 @@ proptest! {
 
 /// A regex around a look-behind, whose reach Java works out from the lengths of its parts.
 fn lookbehind() -> impl Strategy<Value = String> {
-    let atom =
-        prop::sample::select(&["a", "b", ".", "[ab]", "(?:ab)", "(?:a|bb)", "😀", "\\b"][..]);
+    let atom = prop::sample::select(
+        &[
+            "a", "b", ".", "[ab]", "(?:ab)", "(?:a|bb)", "😀", "\\b", "^", "[^a]", "\\p{So}",
+            "\\P{So}",
+        ][..],
+    );
     let count = prop::sample::select(
         &[
             "", "", "", "*", "+", "?", "{2}", "{1,2}", "{2,}", "*?", "*+",
@@ -229,22 +233,96 @@ fn lookbehind() -> impl Strategy<Value = String> {
         .prop_map(|(open, parts, after)| format!("{open}{}){after}", parts.concat()))
 }
 
+/// A regex that can tell a start inside a surrogate pair from one before it.
+fn inside_a_pair() -> impl Strategy<Value = String> {
+    let part = prop::sample::select(
+        &[
+            "\\B",
+            "\\B",
+            "\\b",
+            ".",
+            ".",
+            ".",
+            ".*",
+            ".+",
+            ".?",
+            ".{2}",
+            ".*?",
+            ".++",
+            "a",
+            "b",
+            "^",
+            "$",
+            "(?!a)",
+            "(?!.b)",
+            "(?=.b)",
+            "(?=.$)",
+            "(?<!a)",
+            "(?<=^|a)",
+            "(?<!.)",
+            "(?:.|b)",
+            "(?:.b)+",
+            "(?:\\B.)*",
+            "(?:(?!a).){2,}",
+            "(?>.)",
+            "|",
+        ][..],
+    );
+    prop::collection::vec(part, 1..6).prop_map(|v| v.concat())
+}
+
+/// The interpreter against the engine, and the automaton against the interpreter.
+fn check_pairs(p: &str, hay: &[String]) -> Result<(), TestCaseError> {
+    check_acceptance(p)?;
+    let Ok(ir) = parse(Flavor::Java, p) else {
+        return Ok(());
+    };
+    let budget = Budget::small().start();
+    for (op, oop) in [(Op::FullMatch, OOp::Full), (Op::Search, OOp::Search)] {
+        interp_check(&ir, op, oop, hay)?;
+        let Ok(re) = lower(&ir, op, &budget) else {
+            continue;
+        };
+        let Ok(m) = dfa(&re, &alphabet_for(&[&re]), Engine::Derivative, &budget) else {
+            continue;
+        };
+        for h in hay {
+            if let Ok(want) = refract_regex::interp::is_match(&ir, op, h, 200_000) {
+                prop_assert_eq!(
+                    m.accepts(h),
+                    want,
+                    "automaton {} of {:?} on {}",
+                    op.name(),
+                    p,
+                    escape(h)
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(cases(20_000)))]
 
     #[test]
     fn lookbehinds_match_java(
         p in lookbehind(),
-        hay in prop::collection::vec("[ab😀]{0,6}", 1..12),
+        hay in prop::collection::vec("[ab©😀]{0,6}", 1..12),
     ) {
-        check_acceptance(&p)?;
-        let Ok(ir) = parse(Flavor::Java, &p) else { return Ok(()) };
-        // The gap named in spec/flavours/java.md: without a supplementary character in the
-        // pattern the JDK counts UTF-16 units, and the model counts characters.
-        let hay: Vec<String> = if p.contains('😀') { hay } else { hay.iter().map(|h| h.replace('😀', "")).collect() };
-        for (op, oop) in [(Op::FullMatch, OOp::Full), (Op::Search, OOp::Search)] {
-            interp_check(&ir, op, oop, &hay)?;
-        }
+        check_pairs(&p, &hay)?;
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(cases(5_000)))]
+
+    #[test]
+    fn starts_inside_a_pair_match_java(
+        p in inside_a_pair(),
+        hay in prop::collection::vec("[ab😀]{0,5}", 1..12),
+    ) {
+        check_pairs(&p, &hay)?;
     }
 }
 
@@ -375,6 +453,28 @@ fn known_cases() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// UTF-16 stepping, from docs/findings.md, as JDK 25 answered.
+#[test]
+fn known_searches() {
+    let cases = [
+        (r"(?<=\p{So})x", "😀x", false),
+        (r"(?<!\p{L})x", "𐀀x", true),
+        (r"(?<!\p{L}𐀀{0})x", "𐀀x", false),
+        ("(?<=.)x", "😀x", true),
+        ("(?<=..)x", "😀x", false),
+        ("(?<=..)x", "😀ax", true),
+        ("(?<=..𐀀{0})x", "a😀x", true),
+        (r"\B.a", "b😀a", true),
+        (r"\B[^b]", "a😀a", false),
+    ];
+    for (p, h, want) in cases {
+        let ir = parse(Flavor::Java, p).expect(p);
+        let got = refract_regex::interp::is_match(&ir, Op::Search, h, 200_000);
+        assert_eq!(got, Ok(want), "{p} on {h}");
+        check_pairs(p, &[h.to_string()]).expect(p);
+    }
 }
 
 /// The interpreter's verdicts versus the real engine on the same haystacks.

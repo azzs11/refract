@@ -13,7 +13,7 @@
 //!
 //! It is the bounded checker's matcher and an independent cross-check of the automata.
 
-use crate::charset::CharSet;
+use crate::charset::{CharSet, PSEUDO_BASE};
 use crate::error::{Error, Result};
 use crate::flavor::Flavor;
 use crate::ir::{Assertion, BackrefCase, LineTerms, Node, NodeKind, Regex, WordSet};
@@ -33,6 +33,8 @@ pub struct Interp<'a> {
     steps: std::cell::Cell<u64>,
     limit: u64,
     js: bool,
+    /// The input is UTF-16 units; elsewhere a unit only occurs where `split` made it.
+    units: bool,
 }
 
 /// Does `re` accept `input` under `op`? `Err` (budget) when the step limit is exceeded.
@@ -41,7 +43,7 @@ pub fn is_match(re: &Regex, op: Op, input: &str, step_limit: u64) -> Result<bool
         input
             .encode_utf16()
             .map(|u| match u {
-                0xD800..=0xDFFF => crate::charset::PSEUDO_BASE + (u32::from(u) - 0xD800),
+                0xD800..=0xDFFF => PSEUDO_BASE + (u32::from(u) - 0xD800),
                 u => u32::from(u),
             })
             .collect()
@@ -53,6 +55,7 @@ pub fn is_match(re: &Regex, op: Op, input: &str, step_limit: u64) -> Result<bool
         steps: std::cell::Cell::new(0),
         limit: step_limit,
         js: re.flavor == Flavor::JavaScript,
+        units: re.domain == crate::ir::Domain::Utf16,
     };
     let groups = re.captures.len() + 1;
     let n = chars.len();
@@ -66,33 +69,107 @@ pub fn is_match(re: &Regex, op: Op, input: &str, step_limit: u64) -> Result<bool
         Op::Search if re.quirks.sticky => vec![0],
         Op::Search => (0..=n).collect(),
     };
-    // V8 `u`-mode search also tries positions inside surrogate pairs (docs/findings.md).
-    if op == Op::Search
-        && re.quirks.mid_pair_search
-        && chars.iter().any(|&c| c > 0xFFFF)
-        && crate::regular::matches_empty_mid_pair(&re.root).unwrap_or(false)
-    {
-        return Ok(true);
+    // Search also tries positions inside surrogate pairs (docs/findings.md): in V8's `u` mode only
+    // an empty match can be there, in Java a match can go on from the pair's second half.
+    if op == Op::Search && re.quirks.mid_pair_search && chars.iter().any(|&c| c > 0xFFFF) {
+        if re.flavor != Flavor::Java {
+            if crate::regular::matches_empty_mid_pair(&re.root).unwrap_or(false) {
+                return Ok(true);
+            }
+        } else {
+            for p in (0..n).filter(|&p| is_pair(chars[p])) {
+                let split = it.split(p);
+                let half = Interp {
+                    input: &split,
+                    steps: it.steps.clone(),
+                    ..it
+                };
+                let mut caps: Caps = vec![None; groups];
+                let found = half.m(&re.root, p + 1, &mut caps, &mut |_, _| Ok(true));
+                it.steps.set(half.steps.get());
+                match found {
+                    Ok(true) => return Ok(true),
+                    Ok(false) => {}
+                    Err(Stop) => return Err(out_of_steps(step_limit)),
+                }
+            }
+        }
     }
     for s in starts {
         match run(s) {
             Ok(true) => return Ok(true),
             Ok(false) => {}
-            Err(Stop) => {
-                return Err(Error::budget(format!(
-                    "interpreter step limit of {step_limit} exceeded (catastrophic backtracking?)"
-                )));
-            }
+            Err(Stop) => return Err(out_of_steps(step_limit)),
         }
     }
     Ok(false)
 }
 
+fn out_of_steps(limit: u64) -> Error {
+    Error::budget(format!(
+        "interpreter step limit of {limit} exceeded (catastrophic backtracking?)"
+    ))
+}
+
+/// A character of two UTF-16 units?
+fn is_pair(c: u32) -> bool {
+    (0x1_0000..PSEUDO_BASE).contains(&c)
+}
+
 impl Interp<'_> {
+    /// The input with the character at `p` as two lone surrogates.
+    fn split(&self, p: usize) -> Vec<u32> {
+        let mut split = self.input[..p].to_vec();
+        split.extend([PSEUDO_BASE, PSEUDO_BASE + 0x400]);
+        split.extend(&self.input[p + 1..]);
+        split
+    }
+
     fn tick(&self) -> std::result::Result<(), Stop> {
         let s = self.steps.get() + 1;
         self.steps.set(s);
         if s > self.limit { Err(Stop) } else { Ok(()) }
+    }
+
+    /// Does `from..to` fit the look-behind's window, counted in UTF-16 units?
+    fn within_units(&self, l: &crate::ir::Look, from: usize, to: usize) -> bool {
+        let units: usize = self.input[from..to]
+            .iter()
+            .map(|&c| 1 + usize::from(is_pair(c)))
+            .sum();
+        !matches!(l.window, Some((_, Some(max))) if units > max as usize)
+    }
+
+    /// Java's look-behind also starts inside surrogate pairs ([`crate::ir::Look::units`]). For
+    /// each pair before `pos` the body is run with the pair split into its halves.
+    fn starts_in_pair(&self, l: &crate::ir::Look, pos: usize, caps: &mut Caps) -> R {
+        for p in (0..pos).rev().filter(|&p| is_pair(self.input[p])) {
+            let split = self.split(p);
+            let it = Interp {
+                input: &split,
+                steps: self.steps.clone(),
+                ..*self
+            };
+            if !it.within_units(l, p + 1, pos + 1) {
+                break;
+            }
+            if l.window.is_some_and(|(min, _)| pos - p < min as usize) {
+                continue;
+            }
+            let shift = |i: usize| if i > p { i + 1 } else { i };
+            let back = |i: usize| if i > p { i - 1 } else { i };
+            let map = |caps: &Caps, f: &dyn Fn(usize) -> usize| -> Caps {
+                caps.iter().map(|c| c.map(|(a, b)| (f(a), f(b)))).collect()
+            };
+            let mut moved = map(caps, &shift);
+            let found = it.m(&l.sub, p + 1, &mut moved, &mut |q, _| Ok(q == pos + 1));
+            self.steps.set(it.steps.get());
+            if found? {
+                *caps = map(&moved, &back);
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// The character at `i` for predicates; a pseudo code unit reads as U+FFFE (a non-word,
@@ -126,6 +203,13 @@ impl Interp<'_> {
             }
             NodeKind::Class(s) => match self.raw(pos) {
                 Some(c) if s.contains_u32(c) => k(pos + 1, caps),
+                Some(c)
+                    if !self.units
+                        && c >= PSEUDO_BASE + 0x400
+                        && s.has_surrogates() == Some(true) =>
+                {
+                    k(pos + 1, caps)
+                }
                 _ => Ok(false),
             },
             NodeKind::Concat(xs) => self.seq(xs, 0, pos, caps, k),
@@ -215,11 +299,17 @@ impl Interp<'_> {
                 let mut found = false;
                 if hi != usize::MAX && lo <= hi {
                     for j in (lo..=hi).rev() {
+                        if l.units && !self.within_units(l, j, pos) {
+                            break;
+                        }
                         if self.m(&l.sub, j, caps, &mut |p, _| Ok(p == pos))? {
                             found = true;
                             break;
                         }
                     }
+                }
+                if l.units && !found && !l.window_empty {
+                    found = self.starts_in_pair(l, pos, caps)?;
                 }
                 if l.negated {
                     *caps = saved;

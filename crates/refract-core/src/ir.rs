@@ -47,6 +47,7 @@ impl Regex {
 pub struct Quirks {
     /// V8 with `u`: search also tries positions inside a surrogate pair, where `^ $ \b` are
     /// false, `\B` is true and look-arounds see no characters (docs/findings.md).
+    /// Java's `Start` loop does so too, and there `.` matches the second half of the pair.
     pub mid_pair_search: bool,
     /// JS `y` (sticky): `test()` from `lastIndex` 0 only tries index 0.
     pub sticky: bool,
@@ -104,6 +105,9 @@ pub struct Look {
     /// come out of an int overflow in the JDK).
     pub window: Option<(u32, Option<u32>)>,
     pub window_empty: bool,
+    /// Java only: the window counts UTF-16 units, not characters, and a start inside a surrogate
+    /// pair is tried too, where the body reads the pair's second half as a character.
+    pub units: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
