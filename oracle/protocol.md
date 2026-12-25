@@ -31,7 +31,7 @@ Special request `{"id": 0, "op": "version"}` returns the engine and its version.
 Timing request (ReDoS lab): `{"id": 9, "op": "time", "mode": "full"|"search"|"start",
 "pattern": …, "inputs": [haystack]}` → `{"id": 9, "ok": true, "times": [nanoseconds]}`: wall-clock time of the
 match call alone, measured inside the runner. A time is `null` when the engine ran out of stack
-(`StackOverflowError` in Java) and gave no answer. The harness kills a runner that does not answer
+(`StackOverflowError` in Java, `PREG_JIT_STACKLIMIT_ERROR` in PHP) and gave no answer. The harness kills a runner that does not answer
 within its timeout (Docker: `docker kill` on the named container) and starts a fresh one.
 Only the Python runner times `start`; the browser times it for JavaScript. JavaScript times full matches as `^(?:p)$` without `m` (a look-ahead wrapper would disable V8's
 linear fallback).
@@ -51,10 +51,13 @@ and, in Go, a `\A` before the pattern. The Node runner has no `match`: the brows
 | JavaScript | `new RegExp("(?:" + p + ")(?![\\s\\S])", flags + "y")`¹ | `new RegExp(p, flags).test(s)` |
 | Go `regexp` | `regexp.MustCompile("^(?:" + p + ")$")`² | `MatchString` |
 | Java | `Pattern.compile(p).matcher(s).matches()` | `.find()` |
+| PCRE2 | `preg_match` with modifier `u` on `\A(?:p)\z`³ | `preg_match` with modifier `u` |
 | Rust `regex` | `\A(?:p)\z` | `is_match` (in-process, no runner) |
 
 ¹ Sticky (`y`) pins the start at index 0 and the look-ahead pins the end, whatever `m` says.
 ² Go `^`/`$` without `(?m)` are haystack edges.
+³ Settings such as `(*UCP)` stay in front. The runner first compiles the pattern alone, so that a wrapper can
+neither complete a broken pattern nor break a valid one.
 
 ## Running
 

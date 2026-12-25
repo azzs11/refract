@@ -31,6 +31,9 @@ pub enum EngineKind {
     Go,
     /// Docker only (`oracle/java`).
     Java,
+    /// PCRE2 as PHP bundles it. Docker only (`oracle/pcre2`): an installed PHP can be linked with
+    /// another PCRE2.
+    Pcre2,
 }
 
 impl EngineKind {
@@ -40,6 +43,7 @@ impl EngineKind {
             EngineKind::Node => "node",
             EngineKind::Go => "go",
             EngineKind::Java => "java",
+            EngineKind::Pcre2 => "pcre2",
         }
     }
 
@@ -49,7 +53,7 @@ impl EngineKind {
     }
 
     /// Version prefix of the pinned engine the models were built from (`oracle/*/Dockerfile`):
-    /// CPython 3.15, V8 14.6 (Node 26), Go 1.27, JDK 25. A native engine of another version is
+    /// CPython 3.15, V8 14.6 (Node 26), Go 1.27, JDK 25, PCRE2 10.44 (PHP 8.6). A native engine of another version is
     /// not ground truth: its regex features and Unicode tables differ.
     pub fn pinned(self) -> &'static str {
         match self {
@@ -57,6 +61,7 @@ impl EngineKind {
             EngineKind::Node => "14.6.",
             EngineKind::Go => "go1.27",
             EngineKind::Java => "25.",
+            EngineKind::Pcre2 => "10.44",
         }
     }
 }
@@ -146,9 +151,9 @@ impl Engine {
                 "engine arguments are supported for node only",
             ));
         }
-        // Go and Java runners need a build step, so they always run in their pinned image.
+        // These runners always run in their pinned image; see [`EngineKind`].
         let mode = match kind {
-            EngineKind::Go | EngineKind::Java => Mode::Docker,
+            EngineKind::Go | EngineKind::Java | EngineKind::Pcre2 => Mode::Docker,
             _ => mode,
         };
         let mut container = None;
@@ -165,7 +170,9 @@ impl Engine {
                     c.args(["--input-type=module", "-e", NODE_RUNNER]);
                     c
                 }
-                EngineKind::Go | EngineKind::Java => unreachable!("docker-only engines"),
+                EngineKind::Go | EngineKind::Java | EngineKind::Pcre2 => {
+                    unreachable!("docker-only engines")
+                }
             },
             Mode::Docker => {
                 // Only a locally built image: a missing one would make `docker run` try a
