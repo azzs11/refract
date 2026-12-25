@@ -81,6 +81,7 @@ jobs:
         working-directory: web
         run: PW_CHANNEL=chromium npm run lighthouse
       - name: Every story, with axe and against its screenshot
+        if: ${{ !cancelled() }}
         working-directory: web
         run: npm run test:stories
       - uses: actions/upload-artifact@v4

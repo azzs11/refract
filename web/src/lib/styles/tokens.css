@@ -4,6 +4,37 @@
 
 @layer tokens, base, components;
 
+/* What stands in for Inter and Newsreader until they arrive, scaled to their width so that no line
+   breaks elsewhere and nothing moves. Measured on the text of the pages. */
+@font-face {
+  font-family: "Inter Arial";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica");
+  size-adjust: 106.1%;
+  ascent-override: 91.4%;
+  descent-override: 22.6%;
+}
+@font-face {
+  font-family: "Inter DejaVu";
+  src: local("DejaVu Sans");
+  size-adjust: 93.9%;
+  ascent-override: 103.3%;
+  descent-override: 25.6%;
+}
+@font-face {
+  font-family: "Newsreader Times";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Times");
+  size-adjust: 104.2%;
+  ascent-override: 71%;
+  descent-override: 25.9%;
+}
+@font-face {
+  font-family: "Newsreader DejaVu";
+  src: local("DejaVu Serif");
+  size-adjust: 82.5%;
+  ascent-override: 89.6%;
+  descent-override: 32.7%;
+}
+
 @layer tokens {
   :root {
     color-scheme: light;
@@ -23,8 +54,8 @@
     --popover-shadow: 0 4px 16px rgb(31 35 40 / 8%);
 
     /* Type: three families, one modular scale (~1.25) */
-    --font-ui: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-serif: "Newsreader Variable", "Newsreader", Georgia, "Times New Roman", serif;
+    --font-ui: "Inter Variable", "Inter", "Inter Arial", "Inter DejaVu", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-serif: "Newsreader Variable", "Newsreader", "Newsreader Times", "Newsreader DejaVu", Georgia, "Times New Roman", serif;
     --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --text-12: 12px;
     --text-14: 14px;

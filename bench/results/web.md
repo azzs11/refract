@@ -29,12 +29,12 @@ on a test string.
 
 | page | performance | accessibility | best practices | SEO | first paint | largest paint | blocking | layout shift | speed index |
 |---|---|---|---|---|---|---|---|---|---|
-| Bench | 96 | 100 | 100 | 100 | 1.8 s | 2.6 s | 30 ms | 0 | 1.8 s |
-| Lens | 95 | 100 | 100 | 100 | 1.8 s | 2.8 s | 0 ms | 0 | 1.8 s |
-| Learn | 99 | 100 | 100 | 100 | 1.5 s | 2.1 s | 0 ms | 0 | 1.5 s |
-| The tour | 96 | 100 | 100 | 100 | 1.7 s | 2.6 s | 30 ms | 0.001 | 1.7 s |
-| Engines | 97 | 100 | 100 | 100 | 1.7 s | 2.5 s | 0 ms | 0.014 | 1.7 s |
-| About | 98 | 100 | 100 | 100 | 1.5 s | 2.3 s | 0 ms | 0.002 | 1.5 s |
+| Bench | 96 | 100 | 100 | 100 | 1.8 s | 2.6 s | 0 ms | 0.002 | 1.8 s |
+| Lens | 95 | 100 | 100 | 100 | 1.8 s | 2.7 s | 0 ms | 0.016 | 1.8 s |
+| Learn | 99 | 100 | 100 | 100 | 1.5 s | 2.1 s | 0 ms | 0.001 | 1.5 s |
+| The tour | 95 | 100 | 100 | 100 | 1.8 s | 2.7 s | 0 ms | 0 | 1.8 s |
+| Engines | 96 | 100 | 100 | 100 | 1.9 s | 2.4 s | 0 ms | 0 | 1.9 s |
+| About | 98 | 100 | 100 | 100 | 1.7 s | 2.3 s | 0 ms | 0.002 | 1.7 s |
 
 The median of three runs per page (`npm run lighthouse -- --write`), while other work kept most of the
 laptop's cores busy. CI fails below 95 for performance or accessibility. In UI5 the Bench had 94 and

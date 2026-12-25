@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed — web app
 - A regex typed, or an operation chosen, before the page's script had arrived was lost.
 - The top bar no longer runs over the edge on screens 320 px wide.
+- Text no longer jumps on Linux when the fonts arrive: what stands in for them has their width.
 
 ### Added — web app UI5 (Learn, Engines, About)
 - A guided tour, *Why $ is not the end*, that sets up the real Bench step by step, points at one part

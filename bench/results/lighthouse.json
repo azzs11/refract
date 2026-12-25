@@ -15,8 +15,8 @@
    "metrics": {
     "first-contentful-paint": "1.8 s",
     "largest-contentful-paint": "2.6 s",
-    "total-blocking-time": "30 ms",
-    "cumulative-layout-shift": "0",
+    "total-blocking-time": "0 ms",
+    "cumulative-layout-shift": "0.002",
     "speed-index": "1.8 s"
    }
   },
@@ -29,9 +29,9 @@
    },
    "metrics": {
     "first-contentful-paint": "1.8 s",
-    "largest-contentful-paint": "2.8 s",
+    "largest-contentful-paint": "2.7 s",
     "total-blocking-time": "0 ms",
-    "cumulative-layout-shift": "0",
+    "cumulative-layout-shift": "0.016",
     "speed-index": "1.8 s"
    }
   },
@@ -46,11 +46,26 @@
     "first-contentful-paint": "1.5 s",
     "largest-contentful-paint": "2.1 s",
     "total-blocking-time": "0 ms",
-    "cumulative-layout-shift": "0",
+    "cumulative-layout-shift": "0.001",
     "speed-index": "1.5 s"
    }
   },
   "tour": {
+   "scores": {
+    "performance": 95,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "1.8 s",
+    "largest-contentful-paint": "2.7 s",
+    "total-blocking-time": "0 ms",
+    "cumulative-layout-shift": "0",
+    "speed-index": "1.8 s"
+   }
+  },
+  "engines": {
    "scores": {
     "performance": 96,
     "accessibility": 100,
@@ -58,26 +73,11 @@
     "seo": 100
    },
    "metrics": {
-    "first-contentful-paint": "1.7 s",
-    "largest-contentful-paint": "2.6 s",
-    "total-blocking-time": "30 ms",
-    "cumulative-layout-shift": "0.001",
-    "speed-index": "1.7 s"
-   }
-  },
-  "engines": {
-   "scores": {
-    "performance": 97,
-    "accessibility": 100,
-    "best-practices": 100,
-    "seo": 100
-   },
-   "metrics": {
-    "first-contentful-paint": "1.7 s",
-    "largest-contentful-paint": "2.5 s",
+    "first-contentful-paint": "1.9 s",
+    "largest-contentful-paint": "2.4 s",
     "total-blocking-time": "0 ms",
-    "cumulative-layout-shift": "0.014",
-    "speed-index": "1.7 s"
+    "cumulative-layout-shift": "0",
+    "speed-index": "1.9 s"
    }
   },
   "about": {
@@ -88,11 +88,11 @@
     "seo": 100
    },
    "metrics": {
-    "first-contentful-paint": "1.5 s",
+    "first-contentful-paint": "1.7 s",
     "largest-contentful-paint": "2.3 s",
     "total-blocking-time": "0 ms",
     "cumulative-layout-shift": "0.002",
-    "speed-index": "1.5 s"
+    "speed-index": "1.7 s"
    }
   }
  }

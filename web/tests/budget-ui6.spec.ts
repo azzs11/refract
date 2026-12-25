@@ -1,5 +1,6 @@
 // The download budget of the design spec: 200 KB of JavaScript (gzip) on first load, WebAssembly
-// under 1.5 MB (gzip), and Pyodide and the dialogs only when they are needed.
+// under 1.5 MB (gzip), and Pyodide only when it is needed. And the
+// page must not move under the reader while the fonts load.
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -21,5 +22,30 @@ for (const path of PAGES) {
     expect(script).toBeLessThan(200_000);
     expect(total(/\.wasm$/)).toBeLessThan(1_500_000);
     expect(loaded.filter((x) => x.url.includes("pyodide"))).toEqual([]);
+  });
+}
+
+for (const path of PAGES) {
+  test(`/${path}: nothing jumps when the fonts arrive late`, async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 823 });
+    await page.route(/\.woff2$/, async (route) => {
+      await new Promise((r) => setTimeout(r, 500));
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      const w = window as unknown as { shift: number };
+      w.shift = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as (PerformanceEntry & { value: number })[]) w.shift += e.value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.goto(`./${path}`, { waitUntil: "networkidle" });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
+    const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
+    console.log(`/${path}: layout shift ${shift.toFixed(3)}`);
+    expect(shift).toBeLessThan(0.05);
   });
 }
