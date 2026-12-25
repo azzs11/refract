@@ -7,14 +7,14 @@ a formal model of what it matches, and tells you — with the **shortest concret
 two patterns (or one pattern in two engines) disagree. Every "different" verdict is replayed on
 the real engine before it is called confirmed.
 
-> **Status: v0.5.0 (phases P0–P8).** Five flavours are implemented end to end — **JavaScript
+> **Status: v0.6.0.** Five flavours are implemented end to end — **JavaScript
 > (V8), Python `re`, Go `regexp`, Java `java.util.regex`** and Rust `regex` — including
 > **look-around and assertions anywhere in the pattern**, a **ReDoS lab** that predicts
 > worst-case matching time per engine and measures it, **verified translation** between
 > flavours and **test generation**, a **web app** that runs the analysis in WebAssembly, and
 > `refract check` for CI (GitHub Action), editors (VS Code) and assistants (MCP). Every verdict
-> is replayed on the real engines. Release prepared (binaries, crates `refract-regex` /
-> `refract-cli`, web app on Pages); not published yet.
+> is replayed on the real engines. Binaries are on the
+> [releases page](https://github.com/azzs11/refract/releases); the crates are not on crates.io yet.
 
 One pattern, every engine — the shortest input where each disagrees, confirmed on the engines:
 

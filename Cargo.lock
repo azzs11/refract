@@ -487,7 +487,7 @@ dependencies = [
 
 [[package]]
 name = "refract-cli"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -500,14 +500,14 @@ dependencies = [
 
 [[package]]
 name = "refract-oracle"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "refract-regex"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "proptest",
  "refract-oracle",
@@ -519,7 +519,7 @@ dependencies = [
 
 [[package]]
 name = "refract-wasm"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "refract-regex",
  "serde_json",

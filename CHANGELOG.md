@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-25
+
+The web app rebuilt to its design spec: the Bench, the Lens, a tour, the engines table and the
+method, on the real engines or their recorded answers. Fixes to Java, JavaScript and translation.
+
 ### Added — web app UI6 (polish)
 - A command palette (Ctrl or Command plus K) with the commands of the page, the pages and the
   examples, and a shortcut sheet (`?`) with the keys that work on the page

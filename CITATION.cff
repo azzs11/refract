@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Singh
     given-names: Akchhya
-version: 0.5.0
+version: 0.6.0
 license: "MIT OR Apache-2.0"
 repository-code: "https://github.com/azzs11/refract"
 keywords:
