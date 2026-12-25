@@ -52,6 +52,7 @@ test("the witness drawer opens from a badge or w, and closes with Esc", async ({
 
 test("keys: / focuses the regex, digits toggle lanes and their rays", async ({ page }) => {
   await page.goto("./");
+  await expect(page.locator(".timing")).toBeVisible(); // the page has its script
   await page.locator("body").click({ position: { x: 5, y: 200 } });
   await page.keyboard.press("3");
   await expect(page.locator("li.lane")).toHaveCount(4);
