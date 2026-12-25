@@ -62,6 +62,47 @@ export interface TreeNode {
   span: [number, number];
 }
 
+/** How the time of one match grows with the length of the text. */
+export type Growth = { class: "linear" } | { class: "polynomial"; degree: number } | { class: "exponential" };
+
+/** `prefix`, then every pump n times in a row, then `suffix`. */
+export interface Attack {
+  prefix: string;
+  pumps: string[];
+  suffix: string;
+}
+
+export interface Prediction {
+  growth: Growth;
+  /** What a backtracking engine would do. */
+  ambiguity: Growth;
+  reason: string;
+  /** Why this engine is linear whatever the regex; null for engines that backtrack. */
+  automaton: string | null;
+  /** No loop is ambiguous. A linear prediction alone may mean that no attack was found. */
+  unambiguous: boolean;
+  /** The loop responsible, in bytes of the pattern text. */
+  span: [number, number] | null;
+  attack: Attack | null;
+}
+
+/** One timed run. */
+export interface Point {
+  /** How often the pumps were repeated. */
+  n: number;
+  len: number;
+  secs: number;
+  /** Stopped after `secs`. */
+  timedOut: boolean;
+}
+
+export interface Measured {
+  class: Growth["class"];
+  /** The exponent of a polynomial, or the factor per pump of an exponential; null when too few
+   *  runs finished to tell. */
+  rate: number | null;
+}
+
 /** A pattern as one engine writes it, flags included (see patterns.ts). */
 export interface CorePattern {
   flavour: CoreFlavour;
@@ -106,6 +147,23 @@ export class Core {
   /** Follows `input`, or the witness (a shortest string only one side matches) when null. */
   product(a: CorePattern, b: CorePattern, op: string, input: string | null) {
     return this.#call<Reply<{ graph: Graph; witness: string | null }>>("lens_product", [a.flavour, a.text, b.flavour, b.text, op, JSON.stringify(input)]);
+  }
+
+  redos(p: CorePattern, op: string) {
+    return this.#call<Reply<Prediction>>("redos", [p.flavour, p.text, op]);
+  }
+
+  makeSafe(p: CorePattern, op: string) {
+    return this.#call<Reply<{ rewrite: { pattern: string; steps: string[] } | null; why: string | null }>>("make_safe", [p.flavour, p.text, op]);
+  }
+
+  /** How often to repeat the pumps, and the time in seconds after which to stop. */
+  curvePlan(attack: Attack, additive: boolean, maxLen: number) {
+    return this.#call<Reply<{ ns: number[]; stop: number }>>("curve_plan", [JSON.stringify(attack), String(additive), String(maxLen)]);
+  }
+
+  curveClass(points: Point[], additive: boolean, predicted: Growth) {
+    return this.#call<Reply<{ measured: Measured; confirms: boolean; slower: boolean }>>("curve_class", [JSON.stringify(points), String(additive), JSON.stringify(predicted)]);
   }
 
   /** Stops whatever is running; its promises reject. */

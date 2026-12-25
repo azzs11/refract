@@ -20,6 +20,12 @@ export interface LensState {
   input: string | null;
 }
 
+/** The axes of the Stress chart. */
+export interface StressState {
+  logX: boolean;
+  logY: boolean;
+}
+
 export interface BenchState {
   flavour: Flavour;
   regex: string;
@@ -32,6 +38,7 @@ export interface BenchState {
   /** The engine bends are measured against; null = the first selected. */
   baseline: EngineId | null;
   lens: LensState;
+  stress: StressState;
 }
 
 export const DEFAULT_STATE: BenchState = {
@@ -43,6 +50,7 @@ export const DEFAULT_STATE: BenchState = {
   engines: ["js", "python", "go", "java"],
   baseline: null,
   lens: { mode: "dfa", engine: null, against: null, input: null },
+  stress: { logX: true, logY: true },
 };
 
 const FLAVOURS: readonly Flavour[] = ["js", "python", "go", "java"];
@@ -68,6 +76,12 @@ function normalizeLens(input: unknown): LensState {
   };
 }
 
+function normalizeStress(input: unknown): StressState {
+  const o = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
+  const axis = (x: unknown, otherwise: boolean) => (typeof x === "boolean" ? x : otherwise);
+  return { logX: axis(o.logX, DEFAULT_STATE.stress.logX), logY: axis(o.logY, DEFAULT_STATE.stress.logY) };
+}
+
 export function normalize(input: unknown): BenchState {
   const o = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const flavour = FLAVOURS.includes(o.flavour as Flavour) ? (o.flavour as Flavour) : DEFAULT_STATE.flavour;
@@ -83,7 +97,7 @@ export function normalize(input: unknown): BenchState {
     ? shipped.filter((id) => (o.engines as unknown[]).includes(id))
     : [...DEFAULT_STATE.engines];
   const baseline = engines.includes(o.baseline as EngineId) ? (o.baseline as EngineId) : null;
-  return { flavour, regex, operation, flags, tests, engines, baseline, lens: normalizeLens(o.lens) };
+  return { flavour, regex, operation, flags, tests, engines, baseline, lens: normalizeLens(o.lens), stress: normalizeStress(o.stress) };
 }
 
 export function sameState(a: BenchState, b: BenchState): boolean {

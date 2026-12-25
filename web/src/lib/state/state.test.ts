@@ -15,6 +15,8 @@ describe("URL hash", () => {
     const states: BenchState[] = [
       { ...s0, regex: "(?<=\\$)\\d+(?:\\.\\d\\d)?\\b", operation: "full", flags: "im", tests: ["$12.50", "a b\r\n", "😀\t", ""], engines: ["go", "js"], baseline: "go" },
       { ...s0, flavour: "js", regex: "", tests: [], engines: [], baseline: null },
+      { ...s0, stress: { logX: false, logY: true } },
+      { ...s0, stress: { logX: false, logY: false } },
       { ...s0, regex: "x".repeat(5000), tests: Array.from({ length: 20 }, (_, i) => `t${i}\n`) },
     ];
     for (const s of states) {

@@ -2,7 +2,7 @@
 // with Vitest); the store only applies them and syncs the URL.
 import { SHIPPED, type EngineId } from "../engines";
 import type { Flavour, Operation } from "../types";
-import { DEFAULT_STATE, LIMITS, normalize, type BenchState, type LensState } from "./schema";
+import { DEFAULT_STATE, LIMITS, normalize, type BenchState, type LensState, type StressState } from "./schema";
 
 export type Action =
   | { type: "regex"; value: string }
@@ -17,6 +17,7 @@ export type Action =
   | { type: "baseline"; engine: EngineId }
   | { type: "example"; value: Partial<BenchState> }
   | { type: "lens"; value: Partial<LensState> }
+  | { type: "stress"; value: Partial<StressState> }
   | { type: "replace"; state: BenchState };
 
 export function reduce(s: BenchState, a: Action): BenchState {
@@ -57,6 +58,8 @@ export function reduce(s: BenchState, a: Action): BenchState {
       return normalize({ ...s, lens: DEFAULT_STATE.lens, ...a.value });
     case "lens":
       return normalize({ ...s, lens: { ...s.lens, ...a.value } });
+    case "stress":
+      return normalize({ ...s, stress: { ...s.stress, ...a.value } });
     case "replace":
       return normalize(a.state);
   }

@@ -5,7 +5,7 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import { DEFAULT_STATE, SCHEMA_VERSION, normalize, sameState, type BenchState } from "./schema";
 
 // Compact keys keep links short; a field equal to the default is left out.
-type Wire = { f?: string; r?: string; o?: string; g?: string; t?: string[]; e?: string[]; b?: string; l?: { m?: string; e?: string; a?: string; i?: string } };
+type Wire = { f?: string; r?: string; o?: string; g?: string; t?: string[]; e?: string[]; b?: string; l?: { m?: string; e?: string; a?: string; i?: string }; x?: { x?: boolean; y?: boolean } };
 
 function toBase64Url(bytes: Uint8Array): string {
   let bin = "";
@@ -40,6 +40,11 @@ export function encodeHash(state: BenchState): string {
     if (s.lens.engine) wire.l.e = s.lens.engine;
     if (s.lens.against) wire.l.a = s.lens.against;
     if (s.lens.input !== null) wire.l.i = s.lens.input;
+  }
+  if (JSON.stringify(s.stress) !== JSON.stringify(d.stress)) {
+    wire.x = {};
+    if (s.stress.logX !== d.stress.logX) wire.x.x = s.stress.logX;
+    if (s.stress.logY !== d.stress.logY) wire.x.y = s.stress.logY;
   }
   return `s=${SCHEMA_VERSION}.${toBase64Url(deflateSync(strToU8(JSON.stringify(wire)), { level: 9 }))}`;
 }
@@ -76,6 +81,7 @@ export function decodeHash(hash: string): Decoded {
         engines: w.e ?? DEFAULT_STATE.engines,
         baseline: w.b ?? null,
         lens: { mode: w.l?.m, engine: w.l?.e, against: w.l?.a, input: w.l?.i },
+        stress: { logX: w.x?.x, logY: w.x?.y },
       }),
       error: null,
     };

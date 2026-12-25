@@ -39,6 +39,11 @@ export function patternFor(s: Pick<BenchState, "flavour" | "flags" | "regex">, t
   return { flavour: target, text: prefix + s.regex, offset: prefix.length };
 }
 
+/** The user's part of `text`, which is written like `patternFor` writes it. */
+export function regexOf(p: EnginePattern, text: string): string {
+  return p.flavour === "js" ? text.slice(p.offset, text.lastIndexOf("/")) : text.slice(p.offset);
+}
+
 /** A byte range of `p.text` as a range of string indices in the user's regex. */
 export function regexRange(p: EnginePattern, regex: string, span: [number, number]): [number, number] {
   const bytes = new TextEncoder().encode(p.text);
