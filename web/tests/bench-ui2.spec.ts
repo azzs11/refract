@@ -13,8 +13,8 @@ test("any regex is analysed, not only the example", async ({ page }) => {
   await settled(page);
   await regex(page).fill("\\w+");
   await page.getByRole("textbox", { name: "Test string 1", exact: true }).fill("é");
-  // \w is Unicode in Python, ASCII in the others.
-  await expect(summary(page)).toContainText("Python matches; JavaScript, Go and Java do not.");
+  // \w is Unicode in Python and Rust, ASCII in the others.
+  await expect(summary(page)).toContainText("Python and Rust match; JavaScript, Go and Java do not.");
   await expect(lane(page, "JavaScript")).toContainText("Confirmed live");
   await expect(lane(page, "Java")).toContainText("Predicted: no match");
   // No ^ here, so both automaton constructions could prove it.
@@ -24,7 +24,7 @@ test("any regex is analysed, not only the example", async ({ page }) => {
 test("a difference the test strings miss is offered as a test string", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("textbox", { name: "Test string 1", exact: true }).fill("123");
-  await expect(summary(page)).toContainText("All 4 engines match; Python and Java differ from JavaScript on other strings.");
+  await expect(summary(page)).toContainText("All 5 engines match; Python, Java and Rust differ from JavaScript on other strings.");
   await expect(lane(page, "Python re")).toContainText("Differs on ٠");
   await page.getByRole("button", { name: "Add the string on which Python re differs" }).click();
   await expect(page.getByRole("textbox", { name: "Test string 2", exact: true })).toHaveValue("٠");
@@ -45,7 +45,7 @@ test("a syntax error is marked where it is, and engines that reject the regex sa
   await regex(page).fill("ab(?=c)");
   await expect(page.locator("#regex-problem")).toBeHidden();
   await expect(lane(page, "Go \\(RE2\\)")).toContainText("Predicted to reject the regex");
-  await expect(summary(page)).toContainText("Go rejects the regex");
+  await expect(summary(page)).toContainText("Go and Rust reject the regex");
 });
 
 test("a regex that backtracks for ever is stopped, and the page stays usable", async ({ page }) => {
@@ -72,18 +72,18 @@ test("match at start is its own operation", async ({ page }) => {
   await page.goto("./");
   await regex(page).fill("\\d+");
   await page.getByRole("textbox", { name: "Test string 1", exact: true }).fill("x1");
-  await expect(summary(page)).toContainText("All 4 engines match.");
+  await expect(summary(page)).toContainText("All 5 engines match; Python and Rust differ from JavaScript on other strings.");
   await page.getByText("Match at start", { exact: true }).click();
-  await expect(summary(page)).toContainText("No engine matches.");
+  await expect(summary(page)).toContainText("No engine matches; Python and Rust differ from JavaScript on other strings.");
 });
 
 test("flags say which engines they reach", async ({ page }) => {
   await page.goto("./");
   await page.locator("details.flags summary").click();
-  await expect(page.locator("label.flag", { hasText: "verbose" })).toContainText("(Python re and Java only)");
+  await expect(page.locator("label.flag", { hasText: "verbose" })).toContainText("(Python re, Java and Rust only)");
   await regex(page).fill("ABC");
   await page.getByRole("textbox", { name: "Test string 1", exact: true }).fill("abc");
   await expect(summary(page)).toContainText("No engine matches.");
   await page.locator("label.flag", { hasText: "ignore case" }).click();
-  await expect(summary(page)).toContainText("All 4 engines match.");
+  await expect(summary(page)).toContainText("All 5 engines match.");
 });

@@ -126,7 +126,7 @@
       {/each}
     </ol>
     {#if analysis.ms !== undefined}<p class="hint timing">Analysed in {analysis.ms} ms in WebAssembly.</p>{/if}
-    <p class="hint">Select a bent beam or a badge that reports a difference to see the witness. Keys: <kbd>/</kbd> regex, <kbd>1</kbd>–<kbd>4</kbd> engines, <kbd>w</kbd> witness, <kbd>l</kbd> Lens, <kbd>Esc</kbd> close, <kbd>?</kbd> all.</p>
+    <p class="hint">Select a bent beam or a badge that reports a difference to see the witness. Keys: <kbd>/</kbd> regex, {#each SHIPPED as e (e.id)}<kbd>{e.key}</kbd>{" "}{/each}engines, <kbd>w</kbd> witness, <kbd>l</kbd> Lens, <kbd>Esc</kbd> close, <kbd>?</kbd> all.</p>
     {#if s.regex !== ""}<SpectrumStrip strips={spectrum(s, analysis)} bind:hovered />{/if}
   </section>
 </div>

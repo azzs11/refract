@@ -13,7 +13,7 @@
 <main class="bench">
   <h1 class="visually-hidden">Bench</h1>
   <p class="preview" role="note">
-    Nothing you type leaves your browser. JavaScript and Python run in it; answers of Go and Java
+    Nothing you type leaves your browser. JavaScript, Python and Rust run in it; answers of Go and Java
     are recorded for the examples and otherwise predicted, marked <em>Not confirmed</em>.
   </p>
   {#if store.linkError}<p class="link-error" role="alert">{store.linkError}</p>{/if}

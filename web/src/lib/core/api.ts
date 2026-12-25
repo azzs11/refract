@@ -1,6 +1,8 @@
 // Typed calls into refract-core, which runs as WebAssembly in a Web Worker (spec: L1). Only
 // this module talks to the worker.
-export type CoreFlavour = "js" | "python" | "go" | "java" | "rust";
+import type { Flavour } from "../types";
+
+export type CoreFlavour = Flavour;
 
 export interface CoreError {
   /** "syntax": the engine rejects the pattern. "unsupported" and "budget": the model has no

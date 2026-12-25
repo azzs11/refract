@@ -1,4 +1,4 @@
-// A real engine that has to be downloaded first (CPython). It starts with the
+// A real engine that has to be downloaded first (CPython, Rust's regex crate). It starts with the
 // first request that no recording answers, and then stays.
 import type { Operation, Span, TestOutcome } from "../types";
 import { LIVE_BUDGET_MS, type LiveReply } from "./live";

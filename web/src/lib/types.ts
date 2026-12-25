@@ -2,7 +2,7 @@
 import type { EngineId } from "./engines";
 
 export type Operation = "full" | "search" | "start";
-export type Flavour = "js" | "python" | "go" | "java";
+export type Flavour = "js" | "python" | "go" | "java" | "rust";
 
 /** Lane states (spec: Bench → Lane states). Every lane is in exactly one. */
 export type LaneState = "idle" | "pending" | "same" | "differs" | "error" | "slow" | "not-confirmed";

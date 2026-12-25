@@ -60,7 +60,7 @@ describe("runLive", () => {
   });
 });
 
-const NOTHING: Recordings = { engines: { python: "CPython 3.15.2", go: "Go 1.27.4", java: "JDK 25.0.5.1" }, entries: [] };
+const NOTHING: Recordings = { engines: { python: "CPython 3.15.2", go: "Go 1.27.4", java: "JDK 25.0.5.1", rust: "regex 1.13.2" }, entries: [] };
 const hit = { matched: true, span: [0, 3] as [number, number], raw: "yes" };
 const miss = { matched: false, raw: "no" };
 
@@ -70,6 +70,7 @@ interface Fake {
   live?: LiveReply;
   /** What Python does; without it, it cannot be loaded. */
   python?: (tests: string[]) => LiveReply;
+  rust?: (tests: string[]) => LiveReply;
   recorded?: Recordings["entries"];
 }
 /** A core that answers from tables; `$` and `\n` behave as in the default example. */
@@ -99,6 +100,7 @@ function deps(over: Fake = {}): Deps & { calls: string[] } {
     live: async (r) => over.live ?? runLive(r),
     downloaded: {
       python: worker("python", "CPython 3.14.2, in this browser", over.python),
+      rust: worker("rust", "regex 1.13.2, in this browser", over.rust),
     },
     recorded: async () => new RecordedRuns({ ...NOTHING, entries: over.recorded ?? [] }),
   };
@@ -112,6 +114,7 @@ const last = (xs: Analysis[]) => xs[xs.length - 1]!;
 const status = (a: Analysis) => Object.fromEntries(a.results.map((r) => [r.engine, r.status]));
 
 describe("analyse", () => {
+  const s0 = normalize({ ...DEFAULT_STATE, engines: ["js", "python", "go", "java"] });
   it("runs JavaScript, predicts the others and compares each with the baseline", async () => {
     const d = deps();
     const seen = await finish(s0, d);
@@ -173,6 +176,13 @@ describe("analyse", () => {
     expect(last(seen).results[1]).toMatchObject({ status: "done", version: "CPython 3.14.2, in this browser", evidence: { label: "Confirmed live" } });
     expect(last(seen).relations.python).toMatchObject({ shown: { engine: { outcome: hit } } });
     expect(d.calls.filter((c) => c.startsWith("python"))).toEqual(['python ["123\\n"]', 'python ["0\\n"]']);
+  });
+  it("runs Rust the same way, and compares it with a baseline that is downloaded", async () => {
+    const s = normalize({ ...s0, engines: ["python", "rust"] });
+    const d = deps({ python: (tests) => ({ status: "done", tests: tests.map(() => hit) }), rust: (tests) => ({ status: "done", tests: tests.map(() => miss) }), predict: (p, tests) => ({ ok: true, matches: tests.map(() => p.flavour === "python") }), relate: () => ({ ok: true, relation: "differs", witness: "0\n", a_matches: true }) });
+    const a = last(await finish(s, d));
+    expect(a.results[1]).toMatchObject({ status: "done", version: "regex 1.13.2, in this browser", evidence: { label: "Confirmed live" } });
+    expect(a.relations.rust).toMatchObject({ kind: "differs", shown: { baseline: { outcome: hit }, engine: { outcome: miss } } });
   });
   it("drops the difference the models see if the engines do not show it", async () => {
     const d = deps({ python: (tests) => ({ status: "done", tests: tests.map((t) => (t === "123\n" ? hit : miss)) }), relate: () => ({ ok: true, relation: "differs", witness: "0\n", a_matches: false }) });

@@ -47,13 +47,13 @@ export const DEFAULT_STATE: BenchState = {
   operation: "search",
   flags: "",
   tests: ["123\n"],
-  engines: ["js", "python", "go", "java"],
+  engines: SHIPPED.map((e) => e.id),
   baseline: null,
   lens: { mode: "dfa", engine: null, against: null, input: null },
   stress: { logX: true, logY: true },
 };
 
-const FLAVOURS: readonly Flavour[] = ["js", "python", "go", "java"];
+const FLAVOURS: readonly Flavour[] = SHIPPED.map((e) => e.id as Flavour);
 const OPERATIONS: readonly Operation[] = ["full", "search", "start"];
 /** Inline flags each source flavour accepts (the core validates the combination). */
 export const FLAGS: Record<Flavour, readonly string[]> = {
@@ -61,6 +61,7 @@ export const FLAGS: Record<Flavour, readonly string[]> = {
   python: ["i", "m", "s", "x", "a"],
   go: ["i", "m", "s", "U"],
   java: ["i", "m", "s", "x", "u", "d"],
+  rust: ["i", "m", "s", "x", "U", "R"],
 };
 
 const isString = (x: unknown): x is string => typeof x === "string";

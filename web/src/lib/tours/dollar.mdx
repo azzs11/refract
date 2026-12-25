@@ -1,6 +1,6 @@
 ---
 title: Why $ is not the end
-about: A check for digits that lets a newline through in two of four languages, and how to write it so that it does not.
+about: A check for digits that lets a newline through in some languages and not in others, and how to write it so that it does not.
 steps:
   - part: tests
     state: { regex: '^[0-9]+$', tests: ["123\n"] }
@@ -8,7 +8,7 @@ steps:
     try:
       label: Remove the newline
       state: { regex: '^[0-9]+$', tests: ["123"] }
-      matches: [js, python, go, java]
+      matches: [js, python, go, java, rust]
   - part: lanes
     state: { regex: '^[0-9]+$', tests: ["123\n"] }
     matches: [python, java]
@@ -32,7 +32,7 @@ steps:
       matches: [java]
   - part: flags
     state: { regex: '^[0-9]+$', flags: m, tests: ["123\nabc"] }
-    matches: [js, python, go, java]
+    matches: [js, python, go, java, rust]
     try:
       label: Switch the flag off
       state: { regex: '^[0-9]+$', tests: ["123\nabc"] }
@@ -57,7 +57,7 @@ The regex `^[0-9]+$` looks like a check for digits and nothing else. The test st
 </Step>
 <Step>
 
-Python and Java let the string through, JavaScript and Go do not. In Python and Java `$` also matches just before a newline that ends the text; in JavaScript and Go it matches only at the very end.
+Python and Java let the string through, JavaScript, Go and Rust do not. In Python and Java `$` also matches just before a newline that ends the text; in the others it matches only at the very end.
 
 </Step>
 <Step>
@@ -72,11 +72,11 @@ Here is what was matched: the three digits, but not the newline. The check passe
 </Step>
 <Step>
 
-With the multiline flag `m`, `$` matches at the end of every line. Now all four engines find a match, whatever the other lines hold.
+With the multiline flag `m`, `$` matches at the end of every line. Now all engines find a match, whatever the other lines hold.
 
 </Step>
 <Step>
 
-To check a whole string, ask for a full match and leave the anchors out: `re.fullmatch` in Python, `matches()` in Java, `\A(?:…)\z` in Go, `^(?:…)$` in JavaScript. The lanes now say Proved: the engines agree on every string, not only on this one.
+To check a whole string, ask for a full match and leave the anchors out: `re.fullmatch` in Python, `matches()` in Java, `\A(?:…)\z` in Go and Rust, `^(?:…)$` in JavaScript. The lanes now say Proved: the engines agree on every string, not only on this one.
 
 </Step>

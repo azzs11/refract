@@ -1,4 +1,5 @@
 // The words of the Stress page: pure functions of what is known.
+import { joinNames } from "../selectors";
 import type { Attack, Growth, Measured, Prediction } from "../core/api";
 import { engine } from "../engines";
 import type { Flavour } from "../types";
@@ -13,8 +14,7 @@ export function growthName(g: Growth): string {
   return g.class === "linear" ? "Linear" : "Exponential";
 }
 
-const LIST = new Intl.ListFormat("en", { type: "conjunction" });
-export const names = (ids: Flavour[]) => LIST.format(ids.map((id) => engine(id).name));
+export const names = (ids: Flavour[]) => joinNames(ids.map((id) => engine(id).name));
 
 const severity = (g: Growth) => (g.class === "linear" ? 0 : g.class === "polynomial" ? g.degree : Infinity);
 

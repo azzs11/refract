@@ -18,14 +18,14 @@ test("the first tour, from the list to the end", async ({ page }) => {
   await page.getByRole("link", { name: "Why $ is not the end" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Why $ is not the end");
   await expect(page.getByRole("navigation", { name: "Pages" }).locator('[aria-current="page"]')).toHaveText("Learn");
-  await expect(sentence(page)).toContainText("Python and Java match; JavaScript and Go do not.");
+  await expect(sentence(page)).toContainText("Python and Java match; JavaScript, Go and Rust do not.");
   await expect(button(page, "Back")).toBeDisabled();
   await expect(page.locator("[data-lit]")).toHaveAttribute("data-part", "tests");
 
   await button(page, "Try it: Remove the newline").click();
-  await expect(sentence(page)).toContainText("All 4 engines match");
+  await expect(sentence(page)).toContainText("All 5 engines match");
   await button(page, "Put it back").click();
-  await expect(sentence(page)).toContainText("Python and Java match; JavaScript and Go do not.");
+  await expect(sentence(page)).toContainText("Python and Java match; JavaScript, Go and Rust do not.");
 
   for (const [i, part] of ["tests", "lanes", "spectrum", "tests", "flags", "operation"].entries()) {
     await expect(player(page)).toContainText(`Step ${i + 1} of 6`);
@@ -37,7 +37,7 @@ test("the first tour, from the list to the end", async ({ page }) => {
     if (i < 5) await button(page, "Next").click();
   }
   // The last step says Proved, so the lanes have to.
-  await expect(page.locator("li.lane .evidence.proved")).toHaveCount(3);
+  await expect(page.locator("li.lane .evidence.proved")).toHaveCount(4);
   await button(page, "Back").click();
   await expect(player(page)).toContainText("Step 5 of 6");
   await button(page, "Next").click();
@@ -81,10 +81,10 @@ test("on a phone each step brings its part into view, below the player", async (
 test("engines: the table, by group, and the notes of the specs", async ({ page }) => {
   await page.goto("./engines");
   const row = (name: RegExp) => page.getByRole("row", { name }).getByRole("cell");
-  await expect(row(/^Look-behind \(\?<=a\)b/)).toHaveText(["● Yes", "● Yes", "○ Rejected", "● Yes"]);
-  await expect(row(/^Intersection/)).toHaveText(["◐ With v", "≠ Other meaning", "≠ Other meaning", "● Yes"]);
+  await expect(row(/^Look-behind \(\?<=a\)b/)).toHaveText(["● Yes", "● Yes", "○ Rejected", "● Yes", "○ Rejected"]);
+  await expect(row(/^Intersection/)).toHaveText(["◐ With v", "≠ Other meaning", "≠ Other meaning", "● Yes", "● Yes"]);
   await expect(page.getByRole("columnheader", { name: "JavaScript V8 14.6" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(4);
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(5);
   await expect(page.locator(".semantics").nth(1)).toContainText("just before a final \\n");
 });
 

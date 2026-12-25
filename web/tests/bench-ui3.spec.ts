@@ -25,7 +25,7 @@ test("the examples need no download, and every one shows a difference", async ({
     await settled(page);
     await expect(page.locator(".count")).not.toContainText("predicted");
     if (c.rejects.length === 0 && c.operation === "search") await expect(page.locator("li.lane.differs"), `${i}`).not.toHaveCount(0);
-    for (const f of c.rejects) await expect(lane(page, { js: "JavaScript", python: "Python re", go: "Go \\(RE2\\)", java: "Java" }[f])).toContainText("Rejects the regex");
+    for (const f of c.rejects) await expect(lane(page, { js: "JavaScript", python: "Python re", go: "Go \\(RE2\\)", java: "Java", rust: "Rust" }[f])).toContainText("Rejects the regex");
   }
   // The last one: the same text, but not the same groups.
   await expect(lane(page, "Python re")).toContainText("the groups differ on test string 1");
@@ -73,13 +73,13 @@ test("without Python the prediction stays, and says why", async ({ page }) => {
 
 test("the Spectrum strip lines the engines up", async ({ page }) => {
   await page.goto("./");
-  await page.getByLabel("Example").selectOption({ label: "[[:alpha:]] is a POSIX class only in Go" });
+  await page.getByLabel("Example").selectOption({ label: "[[:alpha:]] is not a POSIX class everywhere" });
   await settled(page);
   const strip = page.getByRole("region", { name: "Spectrum" });
-  await expect(strip.getByRole("listitem")).toHaveCount(8);
+  await expect(strip.getByRole("listitem")).toHaveCount(10);
   await expect(strip.getByRole("listitem", { name: "Go (RE2): match from 0 to 3, differs from the baseline" })).toBeVisible();
   await strip.getByLabel("Only rows that differ").check();
-  await expect(strip.getByRole("listitem")).toHaveCount(3);
+  await expect(strip.getByRole("listitem")).toHaveCount(5);
   await strip.getByLabel("Only rows that differ").uncheck();
   // The same character is at the same place in every row, matched or not, with a badge or not.
   await page.locator("#regex").fill("(b\\t)(c+)");
@@ -124,7 +124,7 @@ for (const width of [1440, 390]) {
     await page.waitForTimeout(1400);
     if (width > 1023) {
       const undrawn = await page.locator(".prism .ray").evaluateAll((rays) => rays.map((r) => getComputedStyle(r).strokeDashoffset));
-      expect(undrawn).toEqual(["0px", "0px", "0px", "0px"]);
+      expect(undrawn).toEqual(["0px", "0px", "0px", "0px", "0px"]);
       await page.screenshot({ path: "test-results/ui3-view-1440.png" });
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);

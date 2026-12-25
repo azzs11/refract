@@ -13,7 +13,7 @@ core.initSync({ module: readFileSync(new URL("../wasm/refract_wasm_bg.wasm", imp
 const asked = constructs as Construct[];
 const answered = support as unknown as Support;
 const spec = (file: string) => readFileSync(new URL(`../../../spec/flavours/${file}.md`, import.meta.url), "utf8");
-const row = (regex: string) => (["js", "python", "go", "java"] as const).map((f) => {
+const row = (regex: string) => SHIPPED.map((e) => e.id as Flavour).map((f) => {
   const c = cell(asked.find((x) => x.regex === regex)!, f, answered);
   return c.kind === "flag" ? `with ${c.flag}` : c.kind;
 });
@@ -26,9 +26,9 @@ describe("the table", () => {
     for (const c of asked) for (const e of SHIPPED) expect(() => cell(c, e.id as Flavour, answered)).not.toThrow();
   });
   it("tells a construct from a regex that is only accepted", () => {
-    expect(row("a\\Z")).toEqual(["other", "other", "rejected", "yes"]);
-    expect(row("^[[a-z]&&[^b]]$")).toEqual(["with v", "other", "other", "yes"]);
-    expect(row("(?<=a)b")).toEqual(["yes", "yes", "rejected", "yes"]);
+    expect(row("a\\Z")).toEqual(["other", "other", "rejected", "yes", "rejected"]);
+    expect(row("^[[a-z]&&[^b]]$")).toEqual(["with v", "other", "other", "yes", "yes"]);
+    expect(row("(?<=a)b")).toEqual(["yes", "yes", "rejected", "yes", "rejected"]);
   });
   it("every construct is asked with a string that matches and one that does not", () => {
     for (const c of asked) expect([c.name, c.matches.length > 0, c.rejects.length > 0]).toEqual([c.name, true, true]);

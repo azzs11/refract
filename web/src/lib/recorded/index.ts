@@ -1,8 +1,8 @@
 // What the pinned engines did, recorded by scripts/record.mjs and replayed by CI. Only the
 // exact pattern text, operation and test string count: nothing is inferred from a recording.
-import type { Operation, TestOutcome } from "../types";
+import type { Flavour, Operation, TestOutcome } from "../types";
 
-export type RecordedEngine = "python" | "go" | "java";
+export type RecordedEngine = Exclude<Flavour, "js">;
 export type Recording = { error: string } | { tests: Record<string, TestOutcome> };
 export interface Recordings {
   /** The engine and its version, as engines.ts names them. */
@@ -10,7 +10,7 @@ export interface Recordings {
   entries: [engine: RecordedEngine, operation: Operation, pattern: string, recording: Recording][];
 }
 
-export const isRecordedEngine = (id: string): id is RecordedEngine => id === "python" || id === "go" || id === "java";
+export const isRecordedEngine = (id: string): id is RecordedEngine => id === "python" || id === "go" || id === "java" || id === "rust";
 
 export class RecordedRuns {
   #entries: Map<string, Recording>;

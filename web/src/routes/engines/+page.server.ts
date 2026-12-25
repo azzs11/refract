@@ -9,8 +9,9 @@ import go from "../../../../spec/flavours/go.md?raw";
 import java from "../../../../spec/flavours/java.md?raw";
 import js from "../../../../spec/flavours/javascript.md?raw";
 import python from "../../../../spec/flavours/python.md?raw";
+import rust from "../../../../spec/flavours/rust.md?raw";
 
-const SPECS: Record<Flavour, string> = { js, python, go, java };
+const SPECS: Record<Flavour, string> = { js, python, go, java, rust };
 
 export function load() {
   const flavours = SHIPPED.map((e) => e.id as Flavour);

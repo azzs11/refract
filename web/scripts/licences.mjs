@@ -36,9 +36,9 @@ function packages() {
   return [...seen.values()];
 }
 
-/** The crates linked into the WebAssembly file (not the macros that only run at build time). */
+/** The crates linked into the two WebAssembly files (not the macros that only run at build time). */
 function crates() {
-  const used = new Set(cargo("tree", "--locked", "-p", "refract-wasm", "--target", "wasm32-unknown-unknown", "-e", "normal,no-proc-macro", "--prefix", "none", "-f", "{p}").split("\n").map((l) => l.split(" ").slice(0, 2).join(" ")));
+  const used = new Set(cargo("tree", "--locked", "-p", "refract-wasm", "-p", "refract-rust-runner", "--target", "wasm32-unknown-unknown", "-e", "normal,no-proc-macro", "--prefix", "none", "-f", "{p}").split("\n").map((l) => l.split(" ").slice(0, 2).join(" ")));
   const all = JSON.parse(cargo("metadata", "--locked", "--filter-platform", "wasm32-unknown-unknown", "--format-version", "1")).packages;
   return all
     .filter((p) => p.source !== null && used.has(`${p.name} v${p.version}`))

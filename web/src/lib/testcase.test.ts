@@ -20,6 +20,7 @@ describe("quote", () => {
     expect(quote(text, "python")).toBe('"\\"\\\\\\n\\u0085\\u00e9\\U0001f600"');
     expect(quote(text, "go")).toBe(quote(text, "python"));
     expect(quote(text, "js")).toBe('"\\"\\\\\\n\\u0085\\u00e9\\u{1f600}"');
+    expect(quote(text, "rust")).toBe('"\\"\\\\\\n\\u{85}\\u{e9}\\u{1f600}"');
     expect(quote(text, "java")).toBe('"\\"\\\\\\n\\205\\351\\ud83d\\ude00"');
   });
   it("reads back in JavaScript", () => {
@@ -62,6 +63,7 @@ it("spans count what each language counts", () => {
   has("js", "[3, 4]");
   has("java", "assertEquals(3, m.start())");
   has("go", "m[0] != 6 || m[1] != 7");
+  has("rust", "Some(6..7)");
 });
 
 it("issue text says what ran and what is only predicted", () => {

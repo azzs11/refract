@@ -13,7 +13,7 @@ import { createServer } from "vite";
 
 const FILE = new URL("../src/lib/recorded/curves.json", import.meta.url);
 const REFRACT = new URL("../../target/release/refract", import.meta.url).pathname;
-const ENGINES = ["js", "python", "go", "java"];
+const ENGINES = ["js", "python", "go", "java", "rust"];
 const run = promisify(execFile);
 
 /** What `refract redos` says about one pattern on one engine. */
@@ -30,7 +30,7 @@ async function time(engine, operation, pattern, attack) {
 }
 
 /** How engines.ts writes what the runner reports. */
-const VERSION = { js: (v) => `V8 ${v.split(".").slice(0, 2).join(".")}`, python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}` };
+const VERSION = { js: (v) => `V8 ${v.split(".").slice(0, 2).join(".")}`, python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}`, rust: (v) => `regex ${v.split(" ")[0]}` };
 /** A busy computer can bend a curve, so one of another class than predicted is timed again. */
 const TRIES = 3;
 
@@ -49,7 +49,7 @@ async function record(job, versions) {
   return { attack: job.attack, own: job.own, additive: job.own && r.predicted === "exponential", points, outOfStackAt: r.out_of_stack_at };
 }
 
-/** Every job in its order. An engine is one process, and four at a time do not slow each other down. */
+/** Every job in its order. An engine is one process, and five at a time do not slow each other down. */
 async function recordAll(jobs) {
   const versions = {};
   const curves = new Map();

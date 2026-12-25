@@ -5,7 +5,7 @@ import { engine } from "./engines";
 import type { BenchState } from "./state/schema";
 import type { EnginePane, Flavour, Witness } from "./types";
 
-const FRAMEWORK: Record<Flavour, string> = { python: "pytest", js: "Jest", go: "Go", java: "JUnit" };
+const FRAMEWORK: Record<Flavour, string> = { python: "pytest", js: "Jest", go: "Go", java: "JUnit", rust: "Rust" };
 export const framework = (f: Flavour) => FRAMEWORK[f];
 
 const hex = (n: number, width: number) => n.toString(16).padStart(width, "0");
@@ -22,6 +22,7 @@ export function quote(text: string, f: Flavour): string {
     else if (cp >= 0x20 && cp < 0x7f) out += ch;
     // Java reads \u000a as a line break in the source, not in the string: octal is safe.
     else if (cp < 0x100 && f === "java") out += `\\${cp.toString(8).padStart(3, "0")}`;
+    else if (f === "rust") out += `\\u{${hex(cp, 1)}}`;
     else if (cp <= 0xffff) out += `\\u${hex(cp, 4)}`;
     else if (f === "js") out += `\\u{${hex(cp, 1)}}`;
     else if (f === "java") for (let i = 0; i < ch.length; i++) out += `\\u${hex(ch.charCodeAt(i), 4)}`;
@@ -36,6 +37,7 @@ const UNITS: Record<Flavour, (s: string) => number> = {
   js: (s) => s.length,
   java: (s) => s.length,
   go: (s) => new TextEncoder().encode(s).length,
+  rust: (s) => new TextEncoder().encode(s).length,
 };
 
 export function testCase(s: Pick<BenchState, "flavour" | "flags" | "regex" | "operation">, f: Flavour, text: string, outcome: EnginePane["outcome"]): string {
@@ -60,6 +62,11 @@ export function testCase(s: Pick<BenchState, "flavour" | "flags" | "regex" | "op
       const source = { search: pattern, start: `\\A(?:${pattern})`, full: `\\A(?:${pattern})\\z` }[s.operation];
       const check = span ? `m == nil || m[0] != ${span[0]} || m[1] != ${span[1]}` : "m != nil";
       return `package main\n\nimport (\n\t"regexp"\n\t"testing"\n)\n\nfunc TestWitness(t *testing.T) {\n\tm := regexp.MustCompile(${quote(source, f)}).FindStringIndex(${input})\n\tif ${check} {\n\t\tt.Fatalf("got %v", m)\n\t}\n}\n`;
+    }
+    case "rust": {
+      const source = { search: pattern, start: `\\A(?:${pattern})`, full: `\\A(?:${pattern})\\z` }[s.operation];
+      const check = span ? `Some(${span[0]}..${span[1]})` : "None";
+      return `#[test]\nfn witness() {\n    let re = regex::Regex::new(${quote(source, f)}).unwrap();\n    assert_eq!(re.find(${input}).map(|m| m.range()), ${check});\n}\n`;
     }
     case "java": {
       const call = { full: "matches", search: "find", start: "lookingAt" }[s.operation];

@@ -15,10 +15,10 @@ async function axe(page: Page, what: string) {
   expect(r.violations.map((v) => `${what}: ${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
 }
 
-test("the default example: Python and Java match, JavaScript and Go do not", async ({ page }) => {
+test("the default example: Python and Java match, the others do not", async ({ page }) => {
   await page.goto("./");
-  await expect(page.locator("p.summary")).toContainText("Python and Java match; JavaScript and Go do not.");
-  await expect(page.locator("li.lane")).toHaveCount(4);
+  await expect(page.locator("p.summary")).toContainText("Python and Java match; JavaScript, Go and Rust do not.");
+  await expect(page.locator("li.lane")).toHaveCount(5);
   await expect(lane(page, "Python re")).toContainText("Differs");
   await expect(lane(page, "Python re")).toContainText("Recorded on CPython 3.15.2");
   await expect(lane(page, "Java")).toContainText("Recorded on JDK 25.0.5.1");
@@ -50,14 +50,14 @@ test("the witness drawer opens from a badge or w, and closes with Esc", async ({
   await expect(drawer).toBeVisible();
 });
 
-test("keys: / focuses the regex, 1–4 toggle lanes and their rays", async ({ page }) => {
+test("keys: / focuses the regex, digits toggle lanes and their rays", async ({ page }) => {
   await page.goto("./");
   await page.locator("body").click({ position: { x: 5, y: 200 } });
   await page.keyboard.press("3");
-  await expect(page.locator("li.lane")).toHaveCount(3);
-  await expect(page.locator(".prism .ray")).toHaveCount(3);
-  await page.getByRole("button", { name: /Go \(RE2\)/ }).click();
   await expect(page.locator("li.lane")).toHaveCount(4);
+  await expect(page.locator(".prism .ray")).toHaveCount(4);
+  await page.getByRole("button", { name: /Go \(RE2\)/ }).click();
+  await expect(page.locator("li.lane")).toHaveCount(5);
   await page.locator("body").click({ position: { x: 5, y: 200 } });
   await page.keyboard.press("/");
   await expect(page.locator("#regex")).toBeFocused();
@@ -88,8 +88,8 @@ test("engines stay distinguishable in grayscale: each has its own pattern and sh
   await page.goto("./");
   const fills = await page.locator("li.lane svg.shape path").evaluateAll((ps) => ps.map((p) => p.getAttribute("fill")));
   const shapes = await page.locator("li.lane svg.shape path").evaluateAll((ps) => ps.map((p) => p.getAttribute("d")));
-  expect(new Set(fills).size).toBe(4);
-  expect(new Set(shapes).size).toBe(4);
+  expect(new Set(fills).size).toBe(5);
+  expect(new Set(shapes).size).toBe(5);
   await page.addStyleTag({ content: "html { filter: grayscale(1); }" });
   await page.waitForTimeout(1400);
   await page.screenshot({ path: "test-results/ui0-bench-grayscale.png" });

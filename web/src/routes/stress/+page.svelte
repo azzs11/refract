@@ -185,7 +185,7 @@
 
   <footer class="notes">
     <p class="hint">Each run is stopped after {seconds(BUDGET)}, and no text is longer than 50,000 characters. {names([...LIVE])} run in your browser; Go and Java do not.{stress.computer ? ` Recorded curves were timed on another computer (${stress.computer}): compare their shapes, not their times.` : ""}</p>
-    {#if cli}<p class="hint">To time all four on your computer: <code>{cli}</code></p>{/if}
+    {#if cli}<p class="hint">To time them all on your computer: <code>{cli}</code></p>{/if}
     <p class="hint">What each engine matches is on the <a href={`${base}/`} onpointerdown={(e) => (e.currentTarget.href = `${base}/${location.hash}`)} onfocus={(e) => (e.currentTarget.href = `${base}/${location.hash}`)}>Bench</a>.</p>
   </footer>
 </main>

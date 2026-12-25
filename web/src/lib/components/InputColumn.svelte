@@ -8,6 +8,7 @@
   import { flagReach } from "$lib/core/patterns";
   import type { Diagnostic } from "$lib/core/session.svelte";
   import { OPERATIONS } from "$lib/operations";
+  import { joinNames } from "$lib/selectors";
   import type { Flavour } from "$lib/types";
   import EngineShape from "./EngineShape.svelte";
   import InvisibleText from "./InvisibleText.svelte";
@@ -20,15 +21,10 @@
     regexInput = $bindable(),
   }: { bench: BenchState; dispatch: (a: Action) => void; diagnostic: Diagnostic | null; onrun: () => void; regexInput?: HTMLTextAreaElement } = $props();
 
-  const FLAVOURS: { id: Flavour; label: string }[] = [
-    { id: "js", label: "JavaScript" },
-    { id: "python", label: "Python re" },
-    { id: "go", label: "Go (RE2)" },
-    { id: "java", label: "Java" },
-  ];
+  const FLAVOURS = SHIPPED.map((e) => ({ id: e.id as Flavour, label: e.name }));
   const FLAG_NAMES: Record<string, string> = {
     i: "ignore case", m: "multiline", s: "dot matches newline", x: "verbose", u: "Unicode",
-    v: "Unicode sets", y: "sticky", a: "ASCII", U: "ungreedy", d: "Unix lines",
+    v: "Unicode sets", y: "sticky", a: "ASCII", U: "ungreedy", d: "Unix lines", R: "CRLF line ends",
   };
   const rows = $derived(Math.max(3, bench.regex.split("\n").length));
   const base = $derived(baselineOf(bench));
@@ -37,7 +33,7 @@
   /** Which engines a flag reaches, when that is not all of them. */
   function reach(flag: string): string {
     const to = flagReach(flag, bench.flavour);
-    return to.length === FLAVOURS.length ? "" : `(${to.map(label).join(" and ")} only)`;
+    return to.length === FLAVOURS.length ? "" : `(${joinNames(to.map(label))} only)`;
   }
   function onRegexKey(e: KeyboardEvent) {
     if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
@@ -124,7 +120,7 @@
   </div>
 
   <fieldset class="field">
-    <legend class="label">Engines <span class="muted">(keys 1–4; ★ marks the baseline)</span></legend>
+    <legend class="label">Engines <span class="muted">(number keys; ★ marks the baseline)</span></legend>
     <ul class="engines">
       {#each SHIPPED as e (e.id)}
         {@const on = bench.engines.includes(e.id)}
@@ -139,8 +135,8 @@
           {/if}
         </li>
       {/each}
-      {#each ENGINES.filter((e) => e.ships !== "v0.5") as e (e.id)}
-        <li><span class="engine later" style={engineVars(e)} title={`Joins in ${e.ships}`}><EngineShape engine={e} /><span>{e.name}</span><span class="muted small">{e.ships}</span></span></li>
+      {#each ENGINES.filter((e) => e.planned) as e (e.id)}
+        <li><span class="engine later" style={engineVars(e)} title={`Joins in ${e.planned}`}><EngineShape engine={e} /><span>{e.name}</span><span class="muted small">{e.planned}</span></span></li>
       {/each}
     </ul>
   </fieldset>

@@ -25,7 +25,7 @@
 
   <h2>How it works</h2>
   <ol>
-    <li>The regex is read four times, by a model of each engine’s own parser: {engines}. Each model knows what that engine means by <code>\w</code>, <code>$</code>, <code>.</code> and the rest.</li>
+    <li>The regex is read once for each engine, by a model of each engine’s own parser: {engines}. Each model knows what that engine means by <code>\w</code>, <code>$</code>, <code>.</code> and the rest.</li>
     <li>Every reading becomes an automaton: a machine that accepts exactly the strings the regex matches. The <a href={`${base}/lens`}>Lens</a> draws it.</li>
     <li>Two automata are walked side by side, one character at a time. If one ever accepts where the other does not, the way there is a string that tells the engines apart, and the first one found is a shortest. If that never happens, the engines agree on every string.</li>
     <li>The real engines then run on that string. Only their answer makes a difference a fact.</li>
@@ -51,7 +51,7 @@
   </ul>
 
   <h2>Privacy</h2>
-  <p>Nothing you type leaves your browser. The analysis, JavaScript and Python run in it; the answers of Go and Java were recorded beforehand. There are no analytics, no cookies and no requests to other sites. A link you share holds your regex and your test strings in the part after <code>#</code>, which browsers do not send to a server.</p>
+  <p>Nothing you type leaves your browser. The analysis, JavaScript, Python and Rust run in it; the answers of Go and Java were recorded beforehand. There are no analytics, no cookies and no requests to other sites. A link you share holds your regex and your test strings in the part after <code>#</code>, which browsers do not send to a server.</p>
 
   <h2>Reading</h2>
   <ul>

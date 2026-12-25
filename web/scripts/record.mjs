@@ -1,5 +1,6 @@
 // Runs the pinned engines (oracle/*/Dockerfile) on a fixed set of regexes and writes
-// src/lib/recorded/recordings.json and support.json. Needs Docker and `npm run wasm`.
+// src/lib/recorded/recordings.json and support.json. Needs Docker, `cargo build --release -p
+// refract-rust-runner` and, to record, `npm run wasm`.
 //
 //   node scripts/record.mjs          record
 //   node scripts/record.mjs --check  replay the files and fail if an engine answers otherwise (CI)
@@ -10,20 +11,24 @@
 // every engine, V8 included.
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
 const FILE = new URL("../src/lib/recorded/recordings.json", import.meta.url);
 const SUPPORT = new URL("../src/lib/recorded/support.json", import.meta.url);
-const ENGINES = ["python", "go", "java"];
+const ENGINES = ["python", "go", "java", "rust"];
 const OPERATIONS = ["search", "full", "start"];
 /** How engines.ts writes what the runner reports. */
-const VERSION = { js: (v) => `V8 ${v.split(".").slice(0, 2).join(".")}`, python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}` };
+const VERSION = { js: (v) => `V8 ${v.split(".").slice(0, 2).join(".")}`, python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}`, rust: (v) => `regex ${v}` };
+
+/** The command that runs an engine. Rust's is a crate, so it needs no image. */
+const COMMAND = (engine) => engine === "rust" ? [fileURLToPath(new URL("../../target/release/rust-runner", import.meta.url)), []] : ["docker", ["run", "-i", "--rm", `refract-oracle-${engine === "js" ? "node" : engine}`]];
 
 /** Asks one engine everything in one go. */
 function ask(engine, requests) {
   const lines = [{ op: "version" }, ...requests].map((r, id) => JSON.stringify({ id, ...r }));
-  const run = spawnSync("docker", ["run", "-i", "--rm", `refract-oracle-${engine === "js" ? "node" : engine}`], { input: `${lines.join("\n")}\n`, encoding: "utf8", maxBuffer: 1 << 28 });
-  if (run.status !== 0) throw new Error(`refract-oracle-${engine}: ${run.stderr || run.error}`);
+  const run = spawnSync(...COMMAND(engine), { input: `${lines.join("\n")}\n`, encoding: "utf8", maxBuffer: 1 << 28 });
+  if (run.status !== 0) throw new Error(`${engine}: ${run.stderr || run.error}`);
   const [version, ...replies] = run.stdout.trim().split("\n").map((l) => JSON.parse(l));
   if (replies.length !== requests.length) throw new Error(`${engine}: ${replies.length} replies to ${requests.length} requests`);
   const broken = replies.find((r, i) => r.id !== i + 1);

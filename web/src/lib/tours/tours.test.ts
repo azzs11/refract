@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import TourText from "../components/TourText.svelte";
 import { runLive } from "../core/live";
 import { patternFor } from "../core/patterns";
-import { recordedRuns } from "../recorded";
+import { SHIPPED } from "../engines";
+import { isRecordedEngine, recordedRuns } from "../recorded";
 import { normalize, sameState, type BenchState } from "../state/schema";
 import { TOURS } from ".";
 import type { Flavour } from "../types";
@@ -15,7 +16,7 @@ const recorded = await recordedRuns();
 function matching(s: BenchState): Flavour[] {
   const js = runLive({ regex: s.regex, flags: s.flags, operation: s.operation, tests: s.tests });
   if (js.status !== "done") throw new Error(`V8: ${js.status}`);
-  const others = (["python", "go", "java"] as const).filter((id) => {
+  const others = SHIPPED.map((e) => e.id).filter(isRecordedEngine).filter((id) => {
     const r = recorded.find(id, s.operation, patternFor(s, id).text, s.tests);
     if (!r || !("tests" in r)) throw new Error(`${id} has no recording for ${s.regex}: run npm run record`);
     return r.tests[0]!.matched;

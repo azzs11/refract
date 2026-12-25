@@ -1,17 +1,18 @@
 // The regex as each engine is asked to run it. The Bench has one regex and one set of flags;
 // every engine writes flags its own way, and a flag only reaches the engines where it means
 // the same thing.
-import type { EngineId } from "../engines";
+import { SHIPPED, type EngineId } from "../engines";
 import type { BenchState } from "../state/schema";
 import type { Flavour } from "../types";
 import type { CorePattern } from "./api";
 
 /** Flags with the same meaning in several flavours. Any other flag stays with its own. */
 const SHARED: Record<string, readonly Flavour[]> = {
-  i: ["js", "python", "go", "java"],
-  m: ["js", "python", "go", "java"],
-  s: ["js", "python", "go", "java"],
-  x: ["python", "java"],
+  i: ["js", "python", "go", "java", "rust"],
+  m: ["js", "python", "go", "java", "rust"],
+  s: ["js", "python", "go", "java", "rust"],
+  x: ["python", "java", "rust"],
+  U: ["go", "rust"],
 };
 
 /** The flavours a flag of `source` applies to. */
@@ -24,7 +25,7 @@ export function flagsFor(s: Pick<BenchState, "flavour" | "flags">, target: Flavo
   return [...s.flags].filter((f) => flagReach(f, s.flavour).includes(target)).join("");
 }
 
-export const isFlavour = (id: EngineId): id is Flavour => id === "js" || id === "python" || id === "go" || id === "java";
+export const isFlavour = (id: EngineId): id is Flavour => SHIPPED.some((e) => e.id === id);
 
 export interface EnginePattern extends CorePattern {
   /** Characters added before the user's regex. */

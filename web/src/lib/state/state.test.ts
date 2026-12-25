@@ -44,7 +44,7 @@ describe("URL hash", () => {
 
 describe("normalize", () => {
   it("repairs anything into a valid state", () => {
-    const n = normalize({ flavour: "perl", regex: 7, operation: "nope", flags: "izq", tests: ["a", 3, null], engines: ["rust", "go", "go", "js"], baseline: "java" });
+    const n = normalize({ flavour: "perl", regex: 7, operation: "nope", flags: "izq", tests: ["a", 3, null], engines: ["ruby", "go", "go", "js"], baseline: "java" });
     expect(n).toEqual({ ...s0, flags: "i", tests: ["a"], engines: ["js", "go"], baseline: null });
   });
   it("enforces limits", () => {
@@ -59,10 +59,10 @@ describe("actions", () => {
     let s = reduce(s0, { type: "baseline", engine: "go" });
     expect(baselineOf(s)).toBe("go");
     s = reduce(s, { type: "toggleEngine", engine: "go" });
-    expect(s.engines).toEqual(["js", "python", "java"]);
+    expect(s.engines).toEqual(["js", "python", "java", "rust"]);
     expect(baselineOf(s)).toBe("js");
     s = reduce(s, { type: "toggleEngine", engine: "go" });
-    expect(s.engines).toEqual(["js", "python", "go", "java"]);
+    expect(s.engines).toEqual(["js", "python", "go", "java", "rust"]);
   });
   it("cannot make an unselected engine the baseline", () => {
     const s = reduce({ ...s0, engines: ["js"] }, { type: "baseline", engine: "java" });

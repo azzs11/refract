@@ -4,7 +4,8 @@ import { reduce } from "./state/actions";
 import { DEFAULT_STATE, normalize } from "./state/schema";
 import type { Analysis, EngineResult, Relation, TestOutcome } from "./types";
 
-const s0 = normalize(DEFAULT_STATE);
+/** Four engines are enough for every sentence. */
+const s0 = normalize({ ...DEFAULT_STATE, engines: ["js", "python", "go", "java"] });
 const states = (ls: ReturnType<typeof lanes>) => Object.fromEntries(ls.map((l) => [l.engine, l.state]));
 const yes: TestOutcome = { matched: true, span: [0, 3], raw: "[123]" };
 const no: TestOutcome = { matched: false, raw: "null" };

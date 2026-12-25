@@ -73,7 +73,7 @@ test("what is typed while the palette is still being downloaded is not lost", as
   await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("w3 lens");
   await expect(palette(page).getByRole("combobox")).toHaveValue("w3 lens");
-  await expect(page.locator("li.lane")).toHaveCount(4);
+  await expect(page.locator("li.lane")).toHaveCount(5);
   await expect(page.getByRole("dialog", { name: "Witness" })).toBeHidden();
 });
 
@@ -86,9 +86,9 @@ test("every key on the sheet does what it says, and none works behind a dialog",
   await page.keyboard.press("3");
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toBeHidden();
-  await expect(page.locator("li.lane")).toHaveCount(4);
+  await expect(page.locator("li.lane")).toHaveCount(5);
   await page.keyboard.press("3");
-  await expect(page.locator("li.lane")).toHaveCount(3);
+  await expect(page.locator("li.lane")).toHaveCount(4);
 });
 
 test("the sheet has the keys of the page it is opened on", async ({ page }) => {
@@ -106,7 +106,7 @@ test("a letter typed into a field is text, not a command", async ({ page }) => {
   await page.locator("#regex").pressSequentially("w?l3");
   await expect(page.locator("#regex")).toHaveValue("w?l3");
   await expect(sheet(page)).toBeHidden();
-  await expect(page.locator("li.lane")).toHaveCount(4);
+  await expect(page.locator("li.lane")).toHaveCount(5);
 });
 
 for (const width of [1440, 390, 320]) {
@@ -144,5 +144,5 @@ test("what is chosen and typed before the script arrives counts", async ({ page 
   await expect(page.locator("#regex")).toHaveValue("a+");
   await expect(page.getByRole("radio", { name: "Full match" })).toBeChecked();
   await expect(page).toHaveURL(/#s=1\./);
-  await expect(summary(page)).not.toContainText("Python and Java match; JavaScript and Go do not.");
+  await expect(summary(page)).not.toContainText("Python and Java match; JavaScript, Go and Rust do not.");
 });

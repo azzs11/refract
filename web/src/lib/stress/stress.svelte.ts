@@ -15,7 +15,7 @@ import { attackFor } from "./predict";
 const TYPING_DELAY_MS = 400;
 export const ENGINES = SHIPPED.map((e) => e.id as Flavour);
 /** The engines that run in a browser. */
-export const LIVE: readonly Flavour[] = ["js", "python"];
+export const LIVE: readonly Flavour[] = ["js", "python", "rust"];
 
 export interface Row {
   engine: Flavour;

@@ -145,6 +145,7 @@ jobs:
         working-directory: web
         run: |
           npm ci
+          cargo build --release -p refract-rust-runner
           node scripts/record.mjs --check
       - name: The recorded time curves still have their class
         run: |

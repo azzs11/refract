@@ -1,5 +1,5 @@
 // One analysis of the Bench state. Every engine gets its model's prediction and, where it can
-// run, its own answer: JavaScript in this browser, the others from a recording, Python also
+// run, its own answer: JavaScript in this browser, the others from a recording, Python and Rust also
 // after a download. Then each engine is compared with the baseline over every string, and a
 // string that separates two models is tried on the engines themselves. Results are emitted as
 // they arrive. What it needs is passed in, so the tests run without a browser.
