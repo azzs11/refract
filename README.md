@@ -7,8 +7,9 @@ a formal model of what it matches, and tells you — with the **shortest concret
 two patterns (or one pattern in two engines) disagree. Every "different" verdict is replayed on
 the real engine before it is called confirmed.
 
-> **Status: v0.6.0.** Five flavours are implemented end to end — **JavaScript
-> (V8), Python `re`, Go `regexp`, Java `java.util.regex`** and Rust `regex` — including
+> **Status: v0.6.0.** Six flavours are implemented — **JavaScript (V8),
+> Python `re`, Go `regexp`, Java `java.util.regex`, PCRE2** (PHP; not in the web app yet) and Rust
+> `regex` — including
 > **look-around and assertions anywhere in the pattern**, a **ReDoS lab** that predicts
 > worst-case matching time per engine and measures it, **verified translation** between
 > flavours and **test generation**, a **web app** that runs the analysis in WebAssembly, and
@@ -28,11 +29,13 @@ engine   verdict       shortest witness       python / engine        status
 js       DIFFERS       "a@ª.com"              match / no match       confirmed
 go       DIFFERS       "a@ª.com"              match / no match       confirmed
 java     DIFFERS       "a@ª.com"              match / no match       confirmed
+pcre2    DIFFERS       "a@Ᲊ.com"              match / no match       confirmed
 rust     DIFFERS       "a@².com"              match / no match       confirmed
 ```
 
 Python's `\w` is `str.isalnum()`-based, so it matches U+00AA (ª) and U+00B2 (²); JS, Go and Java
-use ASCII `\w`, and Rust's UTS#18 `\w` excludes `²`. Under `--op search`, `abc$` shows the other
+use ASCII `\w`, Rust's UTS#18 `\w` excludes `²`, and PCRE2 10.44 does not know the letter `Ᲊ` of
+Unicode 16 yet. Under `--op search`, `abc$` shows the other
 classic: Python, Java and friends let `$` match before a final newline (`"abc\n"`), and Java also
 before `"\r"`.
 
@@ -94,10 +97,10 @@ $ cargo run -p refract-cli -- flavors                             # semantics pr
 ```
 
 Real engines: Rust runs in-process; Python and JavaScript use `python3`/`node` when installed;
-Go and Java (and the others, with `REFRACT_ORACLE=docker`) run in pinned images:
+Go, Java and PCRE2 (and the others, with `REFRACT_ORACLE=docker`) run in pinned images:
 
 ```console
-$ for e in python node go java; do docker build -t refract-oracle-$e oracle/$e; done
+$ for e in python node go java pcre2; do docker build -t refract-oracle-$e oracle/$e; done
 ```
 
 Every verdict names its **operation**: `full` (the whole haystack must match — Python
@@ -158,7 +161,7 @@ real engines: **0 contradictions** with the model. The method and its limits are
 ## How verification works
 
 1. **Front-ends that mirror each engine's own parser** (CPython's `_parser.py`, V8's Annex B and
-   Unicode grammars, Go's `regexp/syntax`, OpenJDK's `Pattern.java`, `regex-syntax`) resolve every
+   Unicode grammars, Go's `regexp/syntax`, OpenJDK's `Pattern.java`, `pcre2_compile.c`, `regex-syntax`) resolve every
    flavour-specific meaning — Unicode tables **measured from each engine**, case folding, `.`, `$` —
    into one IR over explicit character sets ([spec/](spec/)).
 2. **Exact look-around**: look-ahead by continuation passing (`(?=s)` before `k` is `(s·Σ*) ∩ k`),
@@ -185,7 +188,7 @@ real engines: **0 contradictions** with the model. The method and its limits are
    printed in the target using only shorthands the *target* resolves to the same characters,
    re-parsed by the target's front-end, and proven equivalent; constructs with no form are named.
 9. **Honest limits**: the few constructs still not analysed (Java `\X`, `\b{g}`, `\N{}`, `(?U)`,
-   `(?c)`; Python `\N{}`; JS properties of strings) are refused with their location.
+   `(?c)`; Python `\N{}`; JS properties of strings; PCRE2 recursion, verbs and `\X`) are refused with their location.
 
 ## Evidence (from the test suite)
 
@@ -193,6 +196,7 @@ real engines: **0 contradictions** with the model. The method and its limits are
 |---|---|---|
 | Accepts exactly what each real engine accepts | 100,000 random patterns per engine (Python, JS with 10 flag sets, Go, Java), 0 disagreements, plus ~70–120 hand-probed edge cases each | `tests/{python,js,go,java}_oracle.rs` |
 | Predictions vs the real engines, full match and search, look-around included | 100,000 patterns × up to 16 haystacks per engine, 0 disagreements | same files, `tests/rust_oracle.rs` |
+| PCRE2 vs the real engine | 200,000 random patterns accepted or rejected alike; 130,000 (about a quarter of them valid) and 60,000 nested ones matched alike; every pair of 46 neighbours its optimiser may confuse. 0 disagreements | `tests/pcre2_oracle.rs` |
 | Rust parser vs `regex-syntax` | 1,000,000 random patterns, 0 disagreements | `tests/rust_differential.rs` |
 | Look-behind: both engines vs direct semantics and each other | 100,000 random terms | `tests/lookbehind_engine.rs` |
 | Java look-behinds vs the JDK | 50,000 random patterns, 0 disagreements | `tests/java_oracle.rs` |
@@ -202,11 +206,11 @@ real engines: **0 contradictions** with the model. The method and its limits are
 | Bugs the oracles caught (all fixed, kept as regressions) | 2 in the Rust parser (plus 1 slow path), 2 in the Python parser, 5 in the oracle runners, 9 in JS/Go/Java parsing, lowering and printing, 1 in the reference interpreter (empty loop iterations keep their captures in CPython and the JDK) | test files, [docs/findings.md](docs/findings.md) |
 | ReDoS prediction vs measured engines (65 patterns, search) | precision 100% on Python, V8 and the JDK; recall 97.6% / 97.6% / 97.0%; 111 verdicts confirmed super-linear by timing. recheck 4.5.0: 100% / 100% / 80.5% precision (it models one engine); regexploit 1.0.0: recall 48.8% / 48.8% / 60.6% | [bench/results/redos.md](bench/results/redos.md) |
 | ReDoS rewrites: same strings, no ambiguous loop | offered for 27 of 40 / 27 of 40 / 23 of 32 patterns predicted super-linear on Python, V8 and the JDK; all 77 measured linear on the attack that slows the original | [bench/results/rewrites.md](bench/results/rewrites.md), `tests/rewrites.rs` |
-| Translations parse in the target and never change meaning | 50,000 random patterns × 5 source × 5 target flavours, 0 printer bugs, 0 differences (except V8's mid-surrogate search positions, which have no form elsewhere) | `tests/translation.rs` |
+| Translations parse in the target and never change meaning | 50,000 random patterns × 6 source × 6 target flavours, 0 printer bugs, 0 differences (except V8's mid-surrogate search positions, which have no form elsewhere) | `tests/translation.rs` |
 | Verified translations on the real engines | 20,000 random Python↔JS patterns; every coverage string gets the model's answer on CPython and V8 | `tests/translation_engines.rs` |
 | Regex literals found in source files | 20,000 random files per language, no panics; a planted call is always found | `tests/extract_props.rs` |
 | Real regexes: predicted differences and rejections vs the engines | 3,864 witnesses + 759 rejections from 2,293 library regexes, 0 contradictions | [bench/results/census.md](bench/results/census.md) |
-| Engine behaviour found | V8 `u`-mode search tries positions inside surrogate pairs; the JDK also searches inside pairs for BMP-only patterns; the JDK memoises loops (ReDoS); V8's linear fallback skips look-around, back-references, `i`/`u` (all modelled) | [docs/findings.md](docs/findings.md) |
+| Engine behaviour found | V8 `u`-mode search tries positions inside surrogate pairs; the JDK also searches inside pairs for BMP-only patterns; the JDK memoises loops (ReDoS); PCRE2 10.44 gives up matches when it optimises (`.*\R` on `a\r`); a CPython search misreads `(?a:\W)`; V8's linear fallback skips look-around, back-references, `i`/`u` (all modelled or reported) | [docs/findings.md](docs/findings.md) |
 
 Reproduce: `cargo test --workspace`; set `PROPTEST_CASES` for long runs, `REFRACT_ORACLE=docker`
 to use the pinned engine images.
@@ -219,8 +223,9 @@ to use the pinned engine images.
 | Python `re` | ✅ | CPython 3.15.2 | 17.0.0 | `\N{..}` not analysed yet |
 | Go `regexp` | ✅ incl. `\p{..}` | Go 1.27.4 | 17.0.0 | |
 | Java | ✅ incl. `\p{..}`, look-behind windows, code-unit search | JDK 25.0.5.1 | JDK 25 | `\X`, `\b{g}`, `(?U)`, `(?c)` not analysed yet |
+| PCRE2 | ✅ as in PHP with `u`, incl. what its optimiser gets wrong | PCRE2 10.44 (PHP 8.6.1) | 15.0 | recursion, `\X`, `\K`, `\G`, verbs not analysed yet |
 | Rust `regex` | ✅ | in-process | regex-syntax | bonus flavour |
-| PCRE2, .NET, Ruby | planned | | | |
+| .NET, Ruby | planned | | | |
 
 ## Layout
 

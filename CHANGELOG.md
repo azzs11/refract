@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — PCRE2
+- PCRE2 (10.44, as PHP's `preg_match` runs it with the modifier `u`) is the sixth flavour of the command line, the
+  library and the MCP server: `refract`, `equiv`, `translate` in both directions, `tests` and `redos`. Every
+  result is replayed on the pinned engine ([ADR-0022](docs/adr/0022-pcre2-through-php.md)). The web app
+  follows.
+- `refract redos --engines pcre2-nojit` times PCRE2 without its JIT compiler.
+- Three defects that PCRE2 10.44 has are modelled or reported ([docs/findings.md](docs/findings.md)).
+
 ### Fixed — Python
 - `(?a:\W)` and other classes at the start of a scoped `(?a:...)` were predicted as they read. A search of
   CPython 3.15 misreads them; they are now reported as unsupported ([docs/findings.md](docs/findings.md)).
