@@ -24,5 +24,6 @@ consequences. Status values: accepted, superseded (with a link).
 | [0019](0019-shell-and-stories.md) | One list of commands, and a picture of every state | accepted |
 | [0020](0020-stress-and-rewrites.md) | The Stress page, and rewrites with a proof | accepted |
 | [0021](0021-rust-on-the-bench.md) | Rust on the Bench, with its real engine | accepted |
+| [0022](0022-pcre2-through-php.md) | PCRE2, through PHP | accepted |
 | [0008](0008-lookaround-construction.md) | Exact look-around by continuations and look-behind context | accepted |
 | [0009](0009-engine-measured-tables-and-oracle.md) | Tables measured from each engine; one oracle protocol | accepted |
