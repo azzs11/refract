@@ -14,6 +14,9 @@ function texts(dir) {
   return files.map((f) => readFileSync(join(dir, f), "utf8").trim()).join("\n\n");
 }
 
+/** A link to a package; npm also allows `owner/name` for one on GitHub. */
+const address = (url) => url.replace(/^git\+/, "").replace(/\.git$/, "").replace(/^(github:)?([\w.-]+\/[\w.-]+)$/, "https://github.com/$2");
+
 /** The npm packages that end up in the site, and what they depend on. */
 function packages() {
   const { dependencies } = JSON.parse(readFileSync(join(web, "package.json"), "utf8"));
@@ -26,7 +29,7 @@ function packages() {
     const dir = join(web, "node_modules", name);
     const p = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     const url = p.homepage ?? (typeof p.repository === "string" ? p.repository : p.repository?.url);
-    seen.set(name, { name, version: p.version, licence: p.license, url: url.replace(/^git\+/, "").replace(/\.git$/, ""), text: texts(dir) });
+    seen.set(name, { name, version: p.version, licence: p.license, url: address(url), text: texts(dir) });
     if (!leaves.has(name)) Object.keys(p.dependencies ?? {}).forEach(visit);
   };
   shipped.forEach(visit);

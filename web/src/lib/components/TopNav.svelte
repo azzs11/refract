@@ -2,16 +2,15 @@
 <script lang="ts">
   import { base } from "$app/paths";
   import { page } from "$app/state";
+  import { onMount } from "svelte";
+  import { paletteKeys } from "$lib/shell/keys";
+  import { PAGES } from "$lib/shell/pages";
 
+  let { onpalette }: { onpalette: () => void } = $props();
+  let keys = $state("");
+  onMount(() => (keys = paletteKeys().join(" ")));
   let menuOpen = $state(false);
   let shared = $state(false);
-  const TABS = [
-    { label: "Bench", route: "/" },
-    { label: "Lens", route: "/lens" },
-    { label: "Learn", route: "/learn" },
-    { label: "Engines", route: "/engines" },
-    { label: "About", route: "/about" },
-  ];
   /** A tour is part of Learn. */
   const here = (route: string) => page.route.id === route || (route !== "/" && page.route.id?.startsWith(`${route}/`));
 
@@ -44,7 +43,7 @@
   <button class="menu-button" type="button" aria-expanded={menuOpen} aria-controls="page-tabs" onclick={() => (menuOpen = !menuOpen)}>Menu</button>
   <nav id="page-tabs" class:open={menuOpen} aria-label="Pages">
     <ul>
-      {#each TABS as t (t.label)}
+      {#each PAGES as t (t.label)}
         <li>
           <a href={base + t.route} aria-current={here(t.route) ? "page" : undefined} onpointerdown={carry} onfocus={carry} onclick={() => (menuOpen = false)}>{t.label}</a>
         </li>
@@ -52,9 +51,7 @@
     </ul>
   </nav>
   <div class="actions">
-    <button type="button" class="ghost palette" aria-disabled="true" title="Command palette arrives in UI6">
-      <span>Commands</span> <kbd>⌘K</kbd>
-    </button>
+    <button type="button" class="ghost" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" onclick={onpalette}>Commands <kbd aria-hidden="true">{keys}</kbd></button>
     <button type="button" class="ghost" onclick={share}>{shared ? "Link copied" : "Share"}</button>
   </div>
 </header>
@@ -82,15 +79,18 @@
   .actions { margin-left: auto; display: flex; gap: var(--s-2); }
   .ghost { display: inline-flex; align-items: center; gap: var(--s-2); height: var(--target); min-width: var(--target); padding: 0 var(--s-3); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--surface); cursor: pointer; transition: border-color var(--t-hover) var(--ease); }
   .ghost:hover { border-color: var(--ink-muted); }
-  .palette[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }
-  kbd { font-size: var(--text-12); padding: 0 var(--s-1); border: var(--line) solid var(--hairline); border-radius: 4px; }
+  /* The width is kept free until it is known which keyboard this is. */
+  kbd { min-width: 50px; text-align: center; font-size: var(--text-12); padding: 0 var(--s-1); border: var(--line) solid var(--hairline); border-radius: 4px; }
   .menu-button { display: none; }
   @media (max-width: 639px) {
     .menu-button { display: inline-flex; align-items: center; height: var(--target); padding: 0 var(--s-3); border: var(--line) solid var(--hairline); border-radius: var(--radius); background: var(--surface); }
     nav { display: none; position: absolute; top: var(--topbar-h); left: 0; right: 0; background: var(--surface); border-bottom: var(--line) solid var(--hairline); }
     nav.open { display: block; }
     nav ul { flex-direction: column; padding: var(--s-2); }
-    .palette span { display: none; }
+    kbd { display: none; }
     .topbar { gap: var(--s-2); }
+  }
+  @media (max-width: 379px) {
+    .wordmark span { display: none; }
   }
 </style>

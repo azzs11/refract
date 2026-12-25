@@ -29,6 +29,7 @@ test("the witness opens in the Lens, on the way it takes", async ({ page }) => {
 
 test("pages carry the state along, by key and by link", async ({ page }) => {
   await page.goto("./");
+  await expect(page.locator(".timing")).toBeVisible();
   await page.locator("#regex").fill("(a|b)*c");
   await page.keyboard.press("Tab");
   await page.locator("h1").click({ force: true });

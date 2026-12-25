@@ -13,8 +13,9 @@
   import { Lens } from "$lib/lens/lens.svelte";
   import { DRAWN_LIMIT, ofGraph, ofTree, toDot, type Picture } from "$lib/lens/picture";
   import { toSvg } from "$lib/lens/svg";
-  import { caption, inputs, legend, omission, problem, summary, viewOf } from "$lib/lens/view";
+  import { MODES, caption, inputs, legend, omission, problem, summary, viewOf } from "$lib/lens/view";
   import { OPERATIONS } from "$lib/operations";
+  import { offer } from "$lib/shell/commands.svelte";
   import { encodeEscapes } from "$lib/state/actions";
   import type { LensMode, LensState } from "$lib/state/schema";
   import { BenchStore } from "$lib/state/store.svelte";
@@ -37,6 +38,13 @@
   const s = $derived(store.state);
   const view = $derived(viewOf(s));
   const choose = (value: Partial<LensState>) => store.dispatch({ type: "lens", value });
+  offer(() => ({
+    commands: MODES.filter((m) => m.id !== view.mode).map((m) => ({ id: `mode:${m.id}`, group: "Lens", label: `Picture: ${m.label}`, run: () => choose({ mode: m.id }) })),
+    hints: [
+      { keys: ["←", "↑", "→", "↓"], label: "Move the picture, when it has the focus" },
+      { keys: ["+", "-", "0"], label: "Zoom in, zoom out, and fit the picture" },
+    ],
+  }));
   $effect(() => {
     if (!ready) return;
     const [state, now] = [$state.snapshot(store.state), view];

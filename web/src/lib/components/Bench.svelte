@@ -9,6 +9,8 @@
   import { Session } from "$lib/core/session.svelte";
   import { disagreeCount, joinNames, lanes as laneSelector, predictedEngines, spectrum, summary as summarySelector, witness as witnessSelector } from "$lib/selectors";
   import { isFlavour } from "$lib/core/patterns";
+  import { OPERATIONS } from "$lib/operations";
+  import { offer, type Command } from "$lib/shell/commands.svelte";
   import { baselineOf } from "$lib/state/actions";
   import { LIMITS } from "$lib/state/schema";
   import type { BenchStore } from "$lib/state/store.svelte";
@@ -81,25 +83,18 @@
     return () => ro.disconnect();
   });
 
+  const benchCommands = $derived<Command[]>([
+    { id: "regex", group: "Bench", label: "Edit the regex", key: "/", run: () => regexInput?.focus() },
+    ...SHIPPED.map((e): Command => ({ id: `engine:${e.id}`, group: "Bench", label: `Show or hide ${e.name}`, key: String(e.key), run: () => store.dispatch({ type: "toggleEngine", engine: e.id }) })),
+    { id: "witness", group: "Bench", label: "Show the witness", key: "w", run: () => openWitness() },
+    { id: "lens", group: "Bench", label: "Open in the Lens", key: "l", run: () => void openLens() },
+    ...OPERATIONS.filter((o) => o.id !== s.operation).map((o): Command => ({ id: `operation:${o.id}`, group: "Bench", label: `Operation: ${o.label}`, run: () => store.dispatch({ type: "operation", value: o.id }) })),
+    ...shown.filter((e) => e.id !== base).map((e): Command => ({ id: `baseline:${e.id}`, group: "Bench", label: `Make ${e.name} the baseline`, run: () => store.dispatch({ type: "baseline", engine: e.id }) })),
+  ]);
+  offer(() => ({ commands: benchCommands }));
+
   function onkey(e: KeyboardEvent) {
-    const t = e.target as HTMLElement;
-    const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
-    if (e.key === "Escape" && drawer) {
-      drawer = false;
-      return;
-    }
-    if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === "/") {
-      e.preventDefault();
-      regexInput?.focus();
-    } else if (/^[1-4]$/.test(e.key)) {
-      const id = SHIPPED.find((x) => x.key === Number(e.key))?.id;
-      if (id) store.dispatch({ type: "toggleEngine", engine: id });
-    } else if (e.key === "w") {
-      openWitness();
-    } else if (e.key === "l") {
-      void openLens();
-    }
+    if (e.key === "Escape" && !e.defaultPrevented) drawer = false;
   }
 </script>
 
@@ -124,7 +119,7 @@
       {/each}
     </ol>
     {#if analysis.ms !== undefined}<p class="hint timing">Analysed in {analysis.ms} ms in WebAssembly.</p>{/if}
-    <p class="hint">Select a bent beam or a badge that reports a difference to see the witness. Keys: <kbd>/</kbd> regex, <kbd>1</kbd>–<kbd>4</kbd> engines, <kbd>w</kbd> witness, <kbd>l</kbd> Lens, <kbd>Esc</kbd> close.</p>
+    <p class="hint">Select a bent beam or a badge that reports a difference to see the witness. Keys: <kbd>/</kbd> regex, <kbd>1</kbd>–<kbd>4</kbd> engines, <kbd>w</kbd> witness, <kbd>l</kbd> Lens, <kbd>Esc</kbd> close, <kbd>?</kbd> all.</p>
     {#if s.regex !== ""}<SpectrumStrip strips={spectrum(s, analysis)} bind:hovered />{/if}
   </section>
 </div>
