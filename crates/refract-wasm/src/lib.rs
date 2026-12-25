@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use refract_core::equiv::{CrossCheck, Side, Verdict, compare, cross_check_equivalence, escape};
+use refract_core::lens::{self, EdgeKind, Graph};
 use refract_core::{Budget, Error, Flavor, Op, Regex, parse as parse_pattern};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -213,50 +214,102 @@ pub fn relate(
     out(run().unwrap_or_else(|error| json!({"ok": false, "error": error})))
 }
 
-/// Minimal DFA: states, accepting, start, edges labelled by character classes, and the state
-/// path of `input` (the witness, lit in the automaton lens).
-#[wasm_bindgen]
-pub fn dfa(flavor_name: &str, pattern: &str, op_name: &str, input: &str) -> String {
-    let (f, o) = match (flavor(flavor_name), op(op_name)) {
-        (Ok(f), Ok(o)) => (f, o),
-        (Err(e), _) | (_, Err(e)) => return out(json!({"ok": false, "error": {"message": e}})),
+fn graph_json(g: &Graph) -> Value {
+    let kind = |k: EdgeKind| match k {
+        EdgeKind::Read => "read",
+        EdgeKind::Empty => "empty",
+        EdgeKind::Conditional => "conditional",
     };
-    let budget = budget();
-    let built = parse_pattern(f, pattern).and_then(|re| {
-        refract_core::automata::regex_dfa(&re, o, &budget)
-            .map(|d| refract_core::minimize::hopcroft(&d).trim())
-    });
-    let d = match built {
-        Ok(d) => d,
-        Err(e) => return out(json!({"ok": false, "error": error_json(&e, pattern)})),
-    };
-    // Merge parallel edges: one label per (from, to).
-    let mut edges: std::collections::BTreeMap<(usize, usize), Vec<String>> = Default::default();
-    for q in 0..d.len() {
-        for c in 0..d.k() {
-            let to = d.next(q, c);
-            edges
-                .entry((q, to))
-                .or_default()
-                .push(d.alphabet.class(c).to_string());
+    json!({
+        "start": g.start,
+        "omitted": g.omitted,
+        "states": g.states.iter().map(|s| json!({
+            "accepting": s.accepting,
+            "sides": s.sides.map(|(a, b)| [a, b]),
+        })).collect::<Vec<_>>(),
+        "edges": g.edges.iter().map(|e| json!({
+            "from": e.from, "to": e.to, "kind": kind(e.kind), "label": e.label,
+        })).collect::<Vec<_>>(),
+        "steps": g.steps.iter().map(|s| json!({
+            "read": s.read, "states": s.states, "edges": s.edges, "rest": s.rest,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+fn answer(run: impl FnOnce() -> Result<Value, Value>) -> String {
+    out(match run() {
+        Ok(mut v) => {
+            v["ok"] = json!(true);
+            v
         }
-    }
-    let dead: Vec<bool> = (0..d.len())
-        .map(|q| !d.accepting[q] && (0..d.k()).all(|c| d.next(q, c) == q))
-        .collect();
-    let mut path = vec![d.start];
-    for c in input.chars() {
-        let q = *path.last().unwrap_or(&d.start);
-        path.push(d.next(q, d.alphabet.class_of(c)));
-    }
-    out(json!({
-        "ok": true,
-        "path": path,
-        "start": d.start,
-        "accepting": d.accepting,
-        "dead": dead,
-        "edges": edges.into_iter().map(|((a, b), l)| json!({"from": a, "to": b, "label": l.join(" ∪ ")})).collect::<Vec<_>>(),
-    }))
+        Err(error) => json!({"ok": false, "error": error}),
+    })
+}
+
+/// The parse tree for the lens: `{ok, nodes: [{parent, label, span}]}`, the root first.
+#[wasm_bindgen]
+pub fn lens_tree(flavor_name: &str, pattern: &str) -> String {
+    answer(|| {
+        let (re, _) = prepared(flavor_name, pattern, "full")?;
+        let nodes: Vec<Value> = (lens::tree(&re).iter())
+            .map(|n| json!({"parent": n.parent, "label": n.label, "span": [n.span.start, n.span.end]}))
+            .collect();
+        Ok(json!({"nodes": nodes}))
+    })
+}
+
+/// The automaton of one regex for the lens, `kind` "nfa" or "dfa", with the steps `input` takes:
+/// `{ok, graph}`.
+#[wasm_bindgen]
+pub fn lens_automaton(
+    kind: &str,
+    flavor_name: &str,
+    pattern: &str,
+    op_name: &str,
+    input: &str,
+) -> String {
+    answer(|| {
+        let (re, op) = prepared(flavor_name, pattern, op_name)?;
+        let budget = budget();
+        let g = match kind {
+            "nfa" => lens::nfa(&re, op, input, &budget),
+            "dfa" => lens::dfa(&re, op, input, &budget),
+            other => {
+                return Err(
+                    json!({"kind": "request", "message": format!("unknown automaton `{other}`")}),
+                );
+            }
+        };
+        let g = g.map_err(|e| error_json(&e, pattern))?;
+        Ok(json!({"graph": graph_json(&g)}))
+    })
+}
+
+/// The product of two regexes' automata for the lens: `{ok, graph, witness}`. `input` is a JSON
+/// string, or `null` to follow the witness, a shortest string only one of them matches.
+#[wasm_bindgen]
+pub fn lens_product(
+    a_flavor: &str,
+    a_pattern: &str,
+    b_flavor: &str,
+    b_pattern: &str,
+    op_name: &str,
+    input: &str,
+) -> String {
+    answer(|| {
+        let input: Option<String> = serde_json::from_str(input)
+            .map_err(|e| json!({"kind": "request", "message": e.to_string()}))?;
+        let side = |e: Value, side: &str| {
+            let mut e = e;
+            e["side"] = json!(side);
+            e
+        };
+        let (a, op) = prepared(a_flavor, a_pattern, op_name).map_err(|e| side(e, "a"))?;
+        let (b, _) = prepared(b_flavor, b_pattern, op_name).map_err(|e| side(e, "b"))?;
+        let (g, witness) = lens::product(&a, &b, op, input.as_deref(), &budget())
+            .map_err(|e| error_json(&e, a_pattern))?;
+        Ok(json!({"graph": graph_json(&g), "witness": witness}))
+    })
 }
 
 /// Static ReDoS prediction (timing needs the engines; the page times JavaScript itself).
@@ -411,8 +464,11 @@ mod tests {
         let v = j(relate("js", r"/\d+$/", "go", r"\d+$", "search"));
         assert_eq!(v["relation"], "same", "{v}");
         assert_eq!(v["cross_checked"], true, "{v}");
-        // The second construction has no look-behind, which is what `^` becomes.
         let v = j(relate("js", r"/^\d+$/", "go", r"^\d+$", "search"));
+        assert_eq!(v["cross_checked"], true, "{v}");
+        // A look-ahead in a loop is left to the first construction.
+        let p = "(?:a(?=b)|b)*c";
+        let v = j(relate("python", p, "java", p, "search"));
         assert_eq!(v["relation"], "same", "{v}");
         assert_eq!(v["cross_checked"], false, "{v}");
         let v = j(relate("js", r"/^\d+$/", "python", r"^\d+$", "search"));
@@ -442,12 +498,32 @@ mod tests {
     }
 
     #[test]
-    fn dfa_and_redos() {
-        let d = j(dfa("rust", "a(b|c)*", "full", "ab"));
-        assert_eq!(d["path"].as_array().unwrap().len(), 3);
-        assert_eq!(d["ok"], true);
-        assert!(!d["edges"].as_array().unwrap().is_empty());
+    fn redos_is_predicted() {
         let r = j(redos("python", "^(a+)+$", "full"));
         assert_eq!(r["growth"], "exponential");
+    }
+
+    #[test]
+    fn the_lens_draws_all_four() {
+        let v = j(lens_tree("js", "/a|b/"));
+        assert_eq!(v["nodes"][1]["label"], "a", "{v}");
+        assert_eq!(v["nodes"][1]["span"], json!([1, 2]), "{v}");
+        for kind in ["nfa", "dfa"] {
+            let v = j(lens_automaton(kind, "python", "a(b|c)*", "start", "ab"));
+            assert_eq!(v["graph"]["steps"].as_array().unwrap().len(), 3, "{v}");
+        }
+        let product =
+            |b: &str, input: &str| j(lens_product("js", r"/^\d+$/", "python", b, "search", input));
+        let v = product(r"^\d+$", r#""1\n""#);
+        let last = &v["graph"]["steps"][2]["states"][0];
+        let sides = &v["graph"]["states"][last.as_u64().unwrap() as usize]["sides"];
+        assert_eq!(*sides, json!([false, true]), "{v}");
+        // The witness is the one `relate` reports.
+        let w = j(relate("js", r"/^\d+$/", "python", r"^\d+$", "search"));
+        assert_eq!(v["witness"], w["witness"]);
+        let v = product("(", "null");
+        assert_eq!(v["error"]["side"], "b", "{v}");
+        let v = j(lens_automaton("dfa", "python", r"(a+)\1", "full", ""));
+        assert_eq!(v["error"]["kind"], "unsupported", "{v}");
     }
 }

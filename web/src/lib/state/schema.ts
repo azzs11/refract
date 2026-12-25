@@ -7,6 +7,19 @@ import type { Flavour, Operation } from "../types";
 export const SCHEMA_VERSION = 1;
 export const LIMITS = { regex: 10_000, tests: 50, testLength: 10_000 } as const;
 
+export const LENS_MODES = ["tree", "nfa", "dfa", "product"] as const;
+export type LensMode = (typeof LENS_MODES)[number];
+
+/** What the Lens shows. `null` leaves the choice to the page (see lens/view.ts). */
+export interface LensState {
+  mode: LensMode;
+  engine: Flavour | null;
+  /** The other engine of a product. */
+  against: Flavour | null;
+  /** The string that is followed. */
+  input: string | null;
+}
+
 export interface BenchState {
   flavour: Flavour;
   regex: string;
@@ -18,6 +31,7 @@ export interface BenchState {
   engines: EngineId[];
   /** The engine bends are measured against; null = the first selected. */
   baseline: EngineId | null;
+  lens: LensState;
 }
 
 export const DEFAULT_STATE: BenchState = {
@@ -28,6 +42,7 @@ export const DEFAULT_STATE: BenchState = {
   tests: ["123\n"],
   engines: ["js", "python", "go", "java"],
   baseline: null,
+  lens: { mode: "dfa", engine: null, against: null, input: null },
 };
 
 const FLAVOURS: readonly Flavour[] = ["js", "python", "go", "java"];
@@ -41,6 +56,17 @@ export const FLAGS: Record<Flavour, readonly string[]> = {
 };
 
 const isString = (x: unknown): x is string => typeof x === "string";
+
+function normalizeLens(input: unknown): LensState {
+  const o = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
+  const flavour = (x: unknown) => (FLAVOURS.includes(x as Flavour) ? (x as Flavour) : null);
+  return {
+    mode: LENS_MODES.includes(o.mode as LensMode) ? (o.mode as LensMode) : DEFAULT_STATE.lens.mode,
+    engine: flavour(o.engine),
+    against: flavour(o.against),
+    input: isString(o.input) ? o.input.slice(0, LIMITS.testLength) : null,
+  };
+}
 
 export function normalize(input: unknown): BenchState {
   const o = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
@@ -57,7 +83,7 @@ export function normalize(input: unknown): BenchState {
     ? shipped.filter((id) => (o.engines as unknown[]).includes(id))
     : [...DEFAULT_STATE.engines];
   const baseline = engines.includes(o.baseline as EngineId) ? (o.baseline as EngineId) : null;
-  return { flavour, regex, operation, flags, tests, engines, baseline };
+  return { flavour, regex, operation, flags, tests, engines, baseline, lens: normalizeLens(o.lens) };
 }
 
 export function sameState(a: BenchState, b: BenchState): boolean {

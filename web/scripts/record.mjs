@@ -1,25 +1,28 @@
 // Runs the pinned engines (oracle/*/Dockerfile) on a fixed set of regexes and writes
-// src/lib/recorded/recordings.json. Needs Docker and `npm run wasm`.
+// src/lib/recorded/recordings.json and support.json. Needs Docker and `npm run wasm`.
 //
 //   node scripts/record.mjs          record
-//   node scripts/record.mjs --check  replay the file and fail if an engine answers otherwise (CI)
+//   node scripts/record.mjs --check  replay the files and fail if an engine answers otherwise (CI)
 //
-// Recorded: the examples of src/lib/cases.ts and the regexes of bench/web/corpus.json, for every
-// operation, on their test strings and on a shortest string that separates each pair of engines.
+// recordings.json: the examples of src/lib/cases.ts, the steps of src/lib/tours and the regexes
+// of bench/web/corpus.json, for every operation, on their test strings and on a shortest string
+// that separates each pair of engines. support.json: every construct of spec/constructs.json in
+// every engine, V8 included.
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "vite";
 
 const FILE = new URL("../src/lib/recorded/recordings.json", import.meta.url);
+const SUPPORT = new URL("../src/lib/recorded/support.json", import.meta.url);
 const ENGINES = ["python", "go", "java"];
 const OPERATIONS = ["search", "full", "start"];
 /** How engines.ts writes what the runner reports. */
-const VERSION = { python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}` };
+const VERSION = { js: (v) => `V8 ${v.split(".").slice(0, 2).join(".")}`, python: (v) => `CPython ${v}`, go: (v) => v.replace(/^go/, "Go "), java: (v) => `JDK ${v}` };
 
 /** Asks one engine everything in one go. */
 function ask(engine, requests) {
   const lines = [{ op: "version" }, ...requests].map((r, id) => JSON.stringify({ id, ...r }));
-  const run = spawnSync("docker", ["run", "-i", "--rm", `refract-oracle-${engine}`], { input: `${lines.join("\n")}\n`, encoding: "utf8", maxBuffer: 1 << 28 });
+  const run = spawnSync("docker", ["run", "-i", "--rm", `refract-oracle-${engine === "js" ? "node" : engine}`], { input: `${lines.join("\n")}\n`, encoding: "utf8", maxBuffer: 1 << 28 });
   if (run.status !== 0) throw new Error(`refract-oracle-${engine}: ${run.stderr || run.error}`);
   const [version, ...replies] = run.stdout.trim().split("\n").map((l) => JSON.parse(l));
   if (replies.length !== requests.length) throw new Error(`${engine}: ${replies.length} replies to ${requests.length} requests`);
@@ -45,6 +48,20 @@ function record(jobs) {
   return { engines, entries };
 }
 
+/** Asks every engine about every construct: [engine, flags, regex, answer per string or null if rejected]. */
+function recordSupport() {
+  const constructs = JSON.parse(readFileSync(new URL("../../spec/constructs.json", import.meta.url), "utf8"));
+  const engines = {};
+  const entries = [];
+  for (const engine of ["js", ...ENGINES]) {
+    const mine = constructs.flatMap(({ regex, matches, rejects, flag }) => ["", ...(flag?.[engine] ? [flag[engine]] : [])].map((flags) => ({ pattern: regex, flags, inputs: [...matches, ...rejects] })));
+    const { version, replies } = ask(engine, mine.map((m) => ({ op: "search", ...m })));
+    engines[engine] = version;
+    mine.forEach((m, i) => entries.push([engine, m.flags, m.pattern, replies[i].ok ? replies[i].results : null]));
+  }
+  return { engines, entries };
+}
+
 /** One entry per line, so that a change to one reads as a change to one. */
 const format = (r) => `{\n"engines": ${JSON.stringify(r.engines)},\n"entries": [\n${r.entries.map((e) => JSON.stringify(e)).join(",\n")}\n]\n}\n`;
 
@@ -52,11 +69,12 @@ async function plan() {
   const vite = await createServer({ server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true }, appType: "custom", logLevel: "error" });
   try {
     const { CASES, caseState } = await vite.ssrLoadModule("/src/lib/cases.ts");
+    const { TOURS } = await vite.ssrLoadModule("/src/lib/tours/index.ts");
     const { patternFor } = await vite.ssrLoadModule("/src/lib/core/patterns.ts");
     const core = await import("../src/wasm/refract_wasm.js");
     core.initSync({ module: readFileSync(new URL("../src/wasm/refract_wasm_bg.wasm", import.meta.url)) });
     const corpus = JSON.parse(readFileSync(new URL("../../bench/web/corpus.json", import.meta.url), "utf8")).patterns;
-    const sources = [...CASES.map(caseState), ...corpus.map((regex) => ({ flavour: "python", regex, flags: "", tests: [] }))];
+    const sources = [...CASES.map(caseState), ...TOURS.flatMap((t) => t.steps.flatMap((x) => [x.state, x.tryIt.state])), ...corpus.map((regex) => ({ flavour: "python", regex, flags: "", tests: [] }))];
     const jobs = new Map();
     for (const s of sources) {
       const patterns = ["js", ...ENGINES].map((f) => patternFor(s, f));
@@ -90,16 +108,21 @@ async function plan() {
   }
 }
 
+/** Fails if a file is not what the engines answer now. */
+function same(file, now) {
+  const old = readFileSync(file, "utf8");
+  if (now === old) return;
+  const before = new Set(old.split("\n"));
+  console.error(`The engines no longer answer as recorded:\n${now.split("\n").filter((l) => !before.has(l)).slice(0, 10).join("\n")}`);
+  process.exit(1);
+}
+
 if (process.argv.includes("--check")) {
-  const old = readFileSync(FILE, "utf8");
-  const jobs = JSON.parse(old).entries.map(([engine, op, pattern, r]) => [engine, op, pattern, Object.keys(r.tests ?? {})]);
-  const now = format(record(jobs));
-  if (now !== old) {
-    const before = new Set(old.split("\n"));
-    console.error(`The engines no longer answer as recorded:\n${now.split("\n").filter((l) => !before.has(l)).slice(0, 10).join("\n")}`);
-    process.exit(1);
-  }
-  console.log(`${jobs.length} recordings replayed, all the same.`);
+  const jobs = JSON.parse(readFileSync(FILE, "utf8")).entries.map(([engine, op, pattern, r]) => [engine, op, pattern, Object.keys(r.tests ?? {})]);
+  same(FILE, format(record(jobs)));
+  const support = recordSupport();
+  same(SUPPORT, format(support));
+  console.log(`${jobs.length + support.entries.length} recordings replayed, all the same.`);
 } else {
   const { jobs, agree } = await plan();
   const recordings = record(jobs);
@@ -110,5 +133,6 @@ if (process.argv.includes("--check")) {
   }
   const text = format(recordings);
   writeFileSync(FILE, text);
+  writeFileSync(SUPPORT, format(recordSupport()));
   console.log(`${jobs.length} recordings, ${Math.round(text.length / 1024)} KB: ${Object.values(recordings.engines).join(", ")}`);
 }

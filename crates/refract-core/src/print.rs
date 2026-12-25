@@ -36,12 +36,50 @@ pub fn print(re: &Regex, target: Flavor) -> Result<String> {
         named: named_classes(target),
         refs_always_set: refs_set(&re.root, &Default::default()).0,
         open: Default::default(),
+        begun: Default::default(),
     };
     let body = p.node(&re.root, Ctx::Top)?;
-    Ok(match target {
+    let text = match target {
         Flavor::JavaScript => format!("/{body}/u"),
         _ => body,
-    })
+    };
+    // Go lets groups share a name; JavaScript only in different alternatives; the others never.
+    if let Some(name) = shared_name(re)
+        && crate::flavor::parse(target, &text).is_err()
+    {
+        return Err(Error::unsupported(
+            re.root.span,
+            format!("{target} has no two groups called `{name}` in such a pattern"),
+        ));
+    }
+    Ok(text)
+}
+
+/// The first name that two capture groups have.
+fn shared_name(re: &Regex) -> Option<&str> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut names = re.captures.iter().flatten().map(String::as_str);
+    names.find(|name| !seen.insert(*name))
+}
+
+/// Matches nothing, but a literal character outside the BMP in the pattern text makes the JDK step
+/// back over whole characters in the look-behinds that open before it (docs/findings.md). An
+/// escape would not do.
+const WHOLE_CHARACTERS: &str = "\u{10000}{0}";
+
+/// Could it matter to a look-behind with this body that the JDK steps back by UTF-16 units?
+fn splits_pairs(body: &Node) -> bool {
+    let astral = CharSet::astral();
+    let mut reads = false;
+    walk(body, &mut |m| match &m.kind {
+        NodeKind::Class(s) => reads |= !s.intersect(&astral).is_empty(),
+        NodeKind::Literal(c) => reads |= u32::from(*c) > 0xFFFF,
+        _ => {}
+    });
+    // One class that has all of them and the surrogates matches the half as it does the whole.
+    let same = matches!(&body.kind, NodeKind::Class(s)
+        if s.has_surrogates() == Some(true) && astral.difference(s).is_empty());
+    reads && !same
 }
 
 fn walk(n: &Node, f: &mut dyn FnMut(&Node)) {
@@ -82,6 +120,8 @@ struct Printer {
     refs_always_set: bool,
     /// Capture groups being printed (a reference to one is a reference from inside itself).
     open: std::cell::RefCell<Vec<u32>>,
+    /// Capture groups that have opened so far, in the order of the text.
+    begun: std::cell::RefCell<std::collections::BTreeSet<u32>>,
 }
 
 /// (no back-reference can meet an unset group, groups surely set after `n`).
@@ -227,6 +267,9 @@ impl Printer {
                     // Only reachable outside JS (where it is a syntax error): it never matches.
                     return Ok("(?!)".into());
                 }
+                if self.t == Flavor::Python && !self.begun.borrow().contains(i) {
+                    return Err(self.unsupported(n, "references to a group that opens later"));
+                }
                 if *case != crate::ir::BackrefCase::Exact {
                     return Err(
                         self.unsupported(n, "form for this case-insensitive back-reference")
@@ -253,6 +296,7 @@ impl Printer {
     fn group(&self, n: &Node, g: &Group) -> Result<String> {
         if let Some(c) = &g.capture {
             self.open.borrow_mut().push(c.index);
+            self.begun.borrow_mut().insert(c.index);
         }
         let body = self.node(&g.sub, Ctx::Top);
         if g.capture.is_some() {
@@ -269,10 +313,21 @@ impl Printer {
             None => format!("(?:{body})"),
             Some(c) => match &c.name {
                 None => format!("({body})"),
-                Some(name) => match self.t {
-                    Flavor::Python | Flavor::Go | Flavor::Rust => format!("(?P<{name}>{body})"),
-                    _ => format!("(?<{name}>{body})"),
-                },
+                Some(name) => {
+                    let open = match self.t {
+                        Flavor::Python | Flavor::Go | Flavor::Rust => format!("(?P<{name}>"),
+                        _ => format!("(?<{name}>"),
+                    };
+                    // Which names there are differs: the JDK has no `_`, Go lets `1a` pass.
+                    let alone = match self.t {
+                        Flavor::JavaScript => format!("/{open})/u"),
+                        _ => format!("{open})"),
+                    };
+                    if crate::flavor::parse(self.t, &alone).is_err() {
+                        return Err(self.unsupported(n, &format!("group name `{name}`")));
+                    }
+                    format!("{open}{body})")
+                }
             },
         })
     }
@@ -422,11 +477,18 @@ impl Printer {
         if word == WordSet::Java || !self.lookaround() {
             return Err(self.unsupported(n, "word boundary over this source's word characters"));
         }
-        let w = self.set(&word.chars());
-        Ok(if negated {
-            format!("(?:(?<={w})(?={w})|(?<!{w})(?!{w}))")
+        let chars = word.chars();
+        let w = self.set(&chars);
+        // In the second look-behind, it counts for the first one too.
+        let whole = if self.t == Flavor::Java && !chars.intersect(&CharSet::astral()).is_empty() {
+            WHOLE_CHARACTERS
         } else {
-            format!("(?:(?<={w})(?!{w})|(?<!{w})(?={w}))")
+            ""
+        };
+        Ok(if negated {
+            format!("(?:(?<={w})(?={w})|(?<!{w}{whole})(?!{w}))")
+        } else {
+            format!("(?:(?<={w})(?!{w})|(?<!{w}{whole})(?={w}))")
         })
     }
 
@@ -443,7 +505,10 @@ impl Printer {
                 return Err(self.unsupported(n, "unbounded look-behind"));
             }
         }
-        let body = self.node(&l.sub, Ctx::Top)?;
+        let mut body = self.node(&l.sub, Ctx::Top)?;
+        if self.t == Flavor::Java && l.behind && !l.units && splits_pairs(&l.sub) {
+            body.push_str(WHOLE_CHARACTERS);
+        }
         let open = match (l.behind, l.negated) {
             (false, false) => "(?=",
             (false, true) => "(?!",
@@ -603,6 +668,24 @@ mod tests {
                     assert_eq!(v, Ok(Verdict::Equivalent), "{from}:{p} -> {to}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn java_lookbehinds_step_over_whole_characters() {
+        for (p, marked) in [
+            (r"(?<!\w)x", true),
+            (r"(?<=..)x", true),
+            (r"(?<![^a]b)x", true),
+            (r"\B", true),
+            (r"(?<=[^a])x", false),
+            (r"(?<!ab)x", false),
+        ] {
+            let v = roundtrip(Flavor::Python, p, Flavor::Java, Op::Search);
+            assert_eq!(v, Ok(Verdict::Equivalent), "{p}");
+            let text = parse(Flavor::Python, p).and_then(|re| print(&re, Flavor::Java));
+            let has = text.map(|t| t.contains(WHOLE_CHARACTERS));
+            assert_eq!(has, Ok(marked), "{p}");
         }
     }
 

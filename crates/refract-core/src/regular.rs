@@ -13,6 +13,7 @@
 use crate::budget::Budget;
 use crate::charset::CharSet;
 use crate::error::{Error, Result, Span};
+use crate::flavor::Flavor;
 use crate::ir::{Assertion, Node, NodeKind, Regex, WordSet};
 use std::fmt;
 
@@ -67,7 +68,8 @@ impl Re {
         Re::star(Re::Set(CharSet::full()))
     }
 
-    /// True when the term contains a look-behind (only the derivative engine handles those).
+    /// True when the term contains a look-behind, so that what it matches depends on the input
+    /// before it.
     pub fn has_behind(&self) -> bool {
         match self {
             Re::Behind { .. } => true,
@@ -75,6 +77,19 @@ impl Re {
             Re::Concat(xs) | Re::Alt(xs) | Re::And(xs) => xs.iter().any(Re::has_behind),
             Re::Repeat(r, _, _) | Re::Not(r) => r.has_behind(),
             Re::Fix { body, .. } => body.has_behind(),
+        }
+    }
+
+    /// The body of every look-behind in the term.
+    pub fn collect_behinds(&self, out: &mut Vec<Re>) {
+        match self {
+            Re::Behind { sub, .. } => out.push(sub.as_ref().clone()),
+            Re::Nothing | Re::Eps | Re::Set(_) | Re::Var(_) => {}
+            Re::Concat(xs) | Re::Alt(xs) | Re::And(xs) => {
+                xs.iter().for_each(|x| x.collect_behinds(out));
+            }
+            Re::Repeat(r, _, _) | Re::Not(r) => r.collect_behinds(out),
+            Re::Fix { body, .. } => body.collect_behinds(out),
         }
     }
 
@@ -325,6 +340,7 @@ pub fn lower(re: &Regex, op: Op, budget: &Budget) -> Result<Re> {
     let lw = Lowerer {
         budget,
         next_var: std::cell::Cell::new(0),
+        java: re.flavor == Flavor::Java,
         // JS without `u` matches UTF-16 code units (ADR-0007): Σ is every code unit.
         sigma: match re.domain {
             crate::ir::Domain::Scalars => CharSet::full(),
@@ -336,15 +352,24 @@ pub fn lower(re: &Regex, op: Op, budget: &Budget) -> Result<Re> {
         Op::Search if re.quirks.sticky => lw.node(&re.root, lw.any_star())?,
         Op::Search => {
             let normal = Re::Concat(vec![lw.any_star(), lw.node(&re.root, lw.any_star())?]);
-            if re.quirks.mid_pair_search && matches_empty_mid_pair(&re.root)? {
-                // Any haystack with an astral char offers such a position.
-                let astral = Re::Set(CharSet::from_ranges([(0x1_0000, crate::charset::MAX_CHAR)]));
-                Re::Alt(vec![
-                    normal,
-                    Re::Concat(vec![lw.any_star(), astral, lw.any_star()]),
-                ])
+            // What a match that starts inside a pair leaves to be matched after the pair.
+            let after = if !re.quirks.mid_pair_search {
+                None
+            } else if re.flavor == Flavor::Java {
+                // Without a condition on where the match starts, it can start before the pair too.
+                let conditional = starts_with_condition(&re.root);
+                conditional
+                    .then(|| lw.after_half(&re.root, lw.any_star(), lw.any_star()))
+                    .transpose()?
             } else {
-                normal
+                matches_empty_mid_pair(&re.root)?.then(|| lw.any_star())
+            };
+            match after {
+                Some(after) => Re::Alt(vec![
+                    normal,
+                    Re::Concat(vec![lw.any_star(), Re::Set(CharSet::astral()), after]),
+                ]),
+                None => normal,
             }
         }
     };
@@ -367,6 +392,7 @@ pub fn lower_starts_within(re: &Regex, k: u32, budget: &Budget) -> Result<Re> {
     let lw = Lowerer {
         budget,
         next_var: std::cell::Cell::new(0),
+        java: re.flavor == Flavor::Java,
         sigma: match re.domain {
             crate::ir::Domain::Scalars => CharSet::full(),
             crate::ir::Domain::Utf16 => CharSet::units(),
@@ -376,6 +402,50 @@ pub fn lower_starts_within(re: &Regex, k: u32, budget: &Budget) -> Result<Re> {
         Re::Repeat(Box::new(lw.any()), 0, Some(k)),
         lw.node(&re.root, lw.any_star())?,
     ]))
+}
+
+/// Could `n` match the empty string somewhere? Assertions and references count as able to.
+fn may_be_empty(n: &Node) -> bool {
+    match &n.kind {
+        NodeKind::Literal(_) | NodeKind::Class(_) => false,
+        NodeKind::Concat(xs) => xs.iter().all(may_be_empty),
+        NodeKind::Alt(xs) => xs.iter().any(may_be_empty),
+        NodeKind::Group(g) => may_be_empty(&g.sub),
+        NodeKind::Repeat(r) => r.min == 0 || may_be_empty(&r.sub),
+        _ => true,
+    }
+}
+
+/// Is there a place where `n` matches the empty string and another where it does not?
+fn may_be_empty_on_condition(n: &Node) -> bool {
+    let mut condition = false;
+    n.walk(&mut |m| {
+        condition |= matches!(
+            m.kind,
+            NodeKind::Assert(_)
+                | NodeKind::Look(_)
+                | NodeKind::Backref(..)
+                | NodeKind::Conditional(_)
+        );
+    });
+    condition && may_be_empty(n)
+}
+
+/// Can a match of `n` look at its surroundings before it reads a character?
+fn starts_with_condition(n: &Node) -> bool {
+    match &n.kind {
+        NodeKind::Empty | NodeKind::Literal(_) | NodeKind::Class(_) => false,
+        NodeKind::Concat(xs) => {
+            let first = xs.iter().position(|x| !may_be_empty(x));
+            xs[..first.map_or(xs.len(), |i| i + 1)]
+                .iter()
+                .any(starts_with_condition)
+        }
+        NodeKind::Alt(xs) => xs.iter().any(starts_with_condition),
+        NodeKind::Group(g) => starts_with_condition(&g.sub),
+        NodeKind::Repeat(r) => starts_with_condition(&r.sub),
+        _ => true,
+    }
 }
 
 /// Can the pattern match the empty string at a V8 mid-surrogate-pair position (see
@@ -403,7 +473,7 @@ pub(crate) fn matches_empty_mid_pair(n: &Node) -> Result<bool> {
         }
         NodeKind::Group(g) => matches_empty_mid_pair(&g.sub)?,
         NodeKind::Repeat(r) => r.min == 0 || matches_empty_mid_pair(&r.sub)?,
-        NodeKind::Look(l) => matches_empty_mid_pair(&l.sub)? != l.negated,
+        NodeKind::Look(l) => (!l.window_empty && matches_empty_mid_pair(&l.sub)?) != l.negated,
         NodeKind::Assert(a) => matches!(a, Assertion::NotWordBoundary { .. }),
         NodeKind::Backref(..) | NodeKind::Conditional(_) => {
             return Err(Error::unsupported(n.span, "construct not analysed yet"));
@@ -422,12 +492,16 @@ const MAX_LOWERED_SIZE: usize = 200_000;
 /// Optional copies of a bounded repetition containing a look-ahead are unrolled up to this.
 const MAX_CPS_UNROLL: u32 = 64;
 
+/// How many lengths a look-behind in UTF-16 units may have; each is a term of its own.
+const MAX_UNIT_LENGTHS: u32 = 64;
+
 struct Lowerer<'a> {
     budget: &'a Budget,
     /// Fresh `Fix` variables.
     next_var: std::cell::Cell<u32>,
     /// Σ: every character a haystack position can hold.
     sigma: CharSet,
+    java: bool,
 }
 
 fn behind(sub: Re, negated: bool) -> Re {
@@ -562,6 +636,7 @@ impl Lowerer<'_> {
             NodeKind::Group(g) => self.node(&g.sub, k)?,
             NodeKind::Repeat(r) if r.possessive => self.atomic(n, k)?,
             NodeKind::Repeat(r) => {
+                self.check_rounds(r, n.span)?;
                 let mut acc = match r.max {
                     // Optional copies, innermost first.
                     Some(max) if max - r.min <= MAX_CPS_UNROLL => {
@@ -730,6 +805,18 @@ impl Lowerer<'_> {
         }
     }
 
+    /// In the JDK a round that reads nothing ends the loop, even if more are due. The copies this
+    /// lowering makes only show that if such a round is possible in some places and not in others.
+    fn check_rounds(&self, r: &crate::ir::Repeat, span: Span) -> Result<()> {
+        if self.java && r.min >= 2 && may_be_empty_on_condition(&r.sub) {
+            return Err(Self::unsupported(
+                span,
+                "a Java loop of two or more rounds that may be empty on a condition is not analysed yet",
+            ));
+        }
+        Ok(())
+    }
+
     /// A node with no look-ahead inside: its own language.
     fn local(&self, n: &Node) -> Result<Re> {
         Ok(match &n.kind {
@@ -754,6 +841,7 @@ impl Lowerer<'_> {
                 ));
             }
             NodeKind::Repeat(r) => {
+                self.check_rounds(r, n.span)?;
                 for c in [Some(r.min), r.max].into_iter().flatten() {
                     if c > self.budget.max_repeat {
                         return Err(Error::budget(format!(
@@ -775,6 +863,8 @@ impl Lowerer<'_> {
                 let body = self.local(&l.sub)?;
                 let body = if l.window_empty {
                     Re::Nothing
+                } else if let (true, Some((min, max))) = (l.units, l.window) {
+                    self.unit_window(&l.sub, body, min, max)?
                 } else if let Some((min, max)) = l.window {
                     Re::And(vec![body, Re::Repeat(Box::new(self.any()), min, max)])
                 } else {
@@ -810,6 +900,147 @@ impl Lowerer<'_> {
                     "conditional groups are analysed from phase P4",
                 ));
             }
+        })
+    }
+
+    /// The body of a Java look-behind that tries every start `min..=max` UTF-16 units back
+    /// ([`crate::ir::Look::units`]), as a language over characters.
+    fn unit_window(&self, node: &Node, body: Re, min: u32, max: Option<u32>) -> Result<Re> {
+        let mut astral = false;
+        node.walk(&mut |m| {
+            if let NodeKind::Class(s) = &m.kind {
+                astral |= !s.intersect(&CharSet::astral()).is_empty();
+                astral |= s.has_surrogates() == Some(true);
+            }
+        });
+        let lengths = |min, max| Re::Repeat(Box::new(self.any()), min, max);
+        if !astral {
+            // One unit per character, and the second half of a pair matches nothing.
+            return Ok(and(body, lengths(min, max)));
+        }
+        // From inside a pair: the body after it has read the second half.
+        let half = cat(
+            Re::Set(CharSet::astral()),
+            self.after_half(node, Re::Nothing, Re::Eps)?,
+        );
+        let Some(max) = max else {
+            return Ok(Re::Alt(vec![and(body, lengths(min, None)), half]));
+        };
+        if max - min > MAX_UNIT_LENGTHS {
+            return Err(Self::unsupported(
+                node.span,
+                "a look-behind over characters outside the BMP with this many lengths is not analysed yet",
+            ));
+        }
+        // `n` characters of which `max - n` at most take two units: `max` units at most.
+        let bmp = || {
+            Re::Repeat(
+                Box::new(Re::Set(self.sigma.difference(&CharSet::astral()))),
+                0,
+                None,
+            )
+        };
+        let fits = |spare: u32| {
+            let one = Re::Alt(vec![Re::Eps, Re::Set(CharSet::astral())]);
+            cat(
+                Re::Repeat(Box::new(cat(bmp(), one)), spare, Some(spare)),
+                bmp(),
+            )
+        };
+        let whole = (min..=max)
+            .map(|n| and(lengths(n, Some(n)), fits(max - n)))
+            .collect();
+        // Here the first character is the pair of which one unit is read.
+        let cut = (min.max(1)..=max)
+            .map(|n| {
+                let rest = and(lengths(n - 1, Some(n - 1)), fits(max - n));
+                cat(Re::Set(CharSet::astral()), rest)
+            })
+            .collect();
+        Ok(Re::Alt(vec![
+            and(body, Re::Alt(whole)),
+            and(half, Re::Alt(cut)),
+        ]))
+    }
+
+    /// Java, started inside a surrogate pair: the language of the characters after the pair, when
+    /// what is to be matched is its second half and then they. `here` is what may follow `n` if
+    /// `n` has not read the half yet, `k` if it has. Both sides of this position are lone
+    /// surrogates, which are neither word characters nor line terminators.
+    fn after_half(&self, n: &Node, here: Re, k: Re) -> Result<Re> {
+        self.budget.check_time()?;
+        Ok(match &n.kind {
+            NodeKind::Empty => here,
+            NodeKind::Literal(_) => Re::Nothing,
+            NodeKind::Class(s) if s.has_surrogates() == Some(true) => k,
+            NodeKind::Class(_) => Re::Nothing,
+            NodeKind::Concat(xs) => {
+                let (mut here, mut k) = (here, k);
+                for x in xs.iter().rev() {
+                    here = self.after_half(x, here, k.clone())?;
+                    k = self.node(x, k)?;
+                }
+                here
+            }
+            NodeKind::Alt(xs) => Re::Alt(
+                xs.iter()
+                    .map(|x| self.after_half(x, here.clone(), k.clone()))
+                    .collect::<Result<_>>()?,
+            ),
+            NodeKind::Group(g) if !g.atomic => self.after_half(&g.sub, here, k)?,
+            NodeKind::Repeat(r) if r.max == Some(0) => here,
+            NodeKind::Repeat(r) => {
+                let once = r.max == Some(1) && r.min <= 1;
+                let mut more = r.clone();
+                more.min = r.min.saturating_sub(1);
+                more.max = r.max.map(|m| m - 1);
+                let more = Node::new(NodeKind::Repeat(more), n.span);
+                let single = matches!(r.sub.kind, NodeKind::Class(_) | NodeKind::Literal(_));
+                if r.possessive && !single {
+                    return self.empty_at_half(n, here);
+                }
+                let rest = if once { k } else { self.node(&more, k)? };
+                // A round that reads nothing can be repeated, so it stands for all that are due.
+                let read = self.after_half(&r.sub, here.clone(), rest)?;
+                match (r.min, r.possessive && !matches!(read, Re::Nothing)) {
+                    // A possessive loop takes the half if it can.
+                    (0, false) => Re::Alt(vec![here, read]),
+                    _ => read,
+                }
+            }
+            NodeKind::Look(l) if !l.behind => {
+                let ahead = self.after_half(&l.sub, self.any_star(), self.any_star())?;
+                and(
+                    if l.negated {
+                        Re::Not(Box::new(ahead))
+                    } else {
+                        ahead
+                    },
+                    here,
+                )
+            }
+            _ => return self.empty_at_half(n, here),
+        })
+    }
+
+    /// [`Self::after_half`] for a node that cannot read the half, or is not analysed if it could.
+    fn empty_at_half(&self, n: &Node, here: Re) -> Result<Re> {
+        let mut reads = false;
+        if !matches!(n.kind, NodeKind::Look(_)) {
+            n.walk(&mut |m| {
+                reads |= matches!(&m.kind, NodeKind::Class(s) if s.has_surrogates() == Some(true));
+            });
+        }
+        if reads {
+            return Err(Self::unsupported(
+                n.span,
+                "an atomic group where the JDK can start inside a surrogate pair is not analysed yet",
+            ));
+        }
+        Ok(if matches_empty_mid_pair(n)? {
+            here
+        } else {
+            Re::Nothing
         })
     }
 

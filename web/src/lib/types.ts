@@ -14,6 +14,8 @@ export interface Evidence {
   level: EvidenceLevel;
   /** E.g. "Recorded on Go 1.27.4", "Checked up to length 8". */
   label: string;
+  /** What this verdict lacks that the level promises. */
+  caveat?: string;
 }
 
 /** Start and end in code points. */

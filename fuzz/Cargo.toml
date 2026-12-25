@@ -20,3 +20,24 @@ path = "fuzz_targets/parse_rust.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "parse"
+path = "fuzz_targets/parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "analyse"
+path = "fuzz_targets/analyse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "extract"
+path = "fuzz_targets/extract.rs"
+test = false
+doc = false
+bench = false

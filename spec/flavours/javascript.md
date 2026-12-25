@@ -42,7 +42,7 @@ empty; `(?i)` without `:` is an error.
 
 | Aspect | JavaScript |
 |---|---|
-| Matching | backtracking, leftmost-first; V8 can fall back to a linear engine (ReDoS lab, P5) |
+| Matching | backtracking, leftmost-first; V8 can fall back to a linear engine for some regexes, but does not by default |
 | `.` | any char except LineTerminator `\n \r \u2028 \u2029`; with `s`: any |
 | `^` / `$` | haystack start / end (**`$` does not match before a final `\n`**); with `m`: line edges at any LineTerminator |
 | `\d \w` | ASCII only; under `iu`, `\w` also matches U+017F and U+212A |

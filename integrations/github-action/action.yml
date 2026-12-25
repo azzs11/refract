@@ -21,7 +21,7 @@ inputs:
     description: Predict ReDoS (true/false).
     default: "true"
   version:
-    description: Refract release tag (prebuilt binary, e.g. v0.5.0) or any git ref (built from source). Ignored when `source` is `local`.
+    description: Refract release tag (prebuilt binary, e.g. v0.6.0) or any git ref (built from source). Ignored when `source` is `local`.
     default: main
   source:
     description: "`git` installs from github.com/azzs11/refract; `local` builds the checked-out repository (for Refract's own CI)."

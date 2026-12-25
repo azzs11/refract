@@ -5,6 +5,71 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-25
+
+The web app rebuilt to its design spec: the Bench, the Lens, a tour, the engines table and the
+method, on the real engines or their recorded answers. Fixes to Java, JavaScript and translation.
+
+### Added — web app UI6 (polish)
+- A command palette (Ctrl or Command plus K) with the commands of the page, the pages and the
+  examples, and a shortcut sheet (`?`) with the keys that work on the page
+  ([ADR-0019](docs/adr/0019-shell-and-stories.md)).
+- A Storybook story for every state of every component, each with an axe check and a screenshot in CI.
+- CI holds every page to 95 or more in Lighthouse (performance and accessibility), and to 200 KB of
+  JavaScript and 1.5 MB of WebAssembly, compressed, on first load.
+- A page that fails says so and offers to try again.
+
+### Fixed — web app
+- A regex typed, or an operation chosen, before the page's script had arrived was lost.
+- The top bar no longer runs over the edge on screens 320 px wide.
+- Text no longer jumps on Linux when the fonts arrive: what stands in for them has their width.
+
+### Added — web app UI5 (Learn, Engines, About)
+- A guided tour, *Why $ is not the end*, that sets up the real Bench step by step, points at one part
+  of it and suggests a change. Its claims are tested against the engines
+  ([ADR-0018](docs/adr/0018-learn-and-engines.md)).
+- `/engines`: which constructs each pinned engine has, rejects, or accepts with another meaning, as
+  the engines answered to `spec/constructs.json`; CI repeats the run. Below it, the semantics notes.
+- `/about`: the method, the five levels of evidence, what is not claimed, privacy, references, and
+  every library in the site with its licence.
+
+### Fixed
+- Java: a look-behind that ends in an unbounded loop over one character, such as `(?<=xa*)`, was
+  predicted never to match. The JDK's length overflows there and wraps back to no limit
+  ([docs/findings.md](docs/findings.md)).
+- Java: look-behinds step back by UTF-16 units unless the pattern text has a character outside the BMP,
+  and a search can start inside a surrogate pair where `.` matches. Both are modelled now.
+- Translations into Java with a look-behind, `\b` or `\B` could be called proven although the JDK
+  disagrees on characters outside the BMP. They now carry `𐀀{0}`, which makes the JDK step over whole
+  characters.
+- Java: a loop round that reads nothing ends the loop before its minimum, so `a(?:\B|b){2}` does not
+  match `ab`. Such loops are reported as not analysed.
+- `refract translate` printed patterns that the target rejects, and said so ("PRINTER BUG"), for a
+  group name that the target does not allow (`(?P<year_no>…)` to Java), two groups with one name, and
+  a Java reference to a later group to Python. It now names what the target lacks.
+- The ReDoS analysis did not look at the time limit while it searched for two paths, and could take
+  over 1 GB for a short pattern with many nested quantifiers.
+- The note on *Proved, one construction* no longer says that `^` is the reason.
+
+### Added — web app UI4 (the Lens)
+- `/lens` shows the regex as a parse tree, a Thompson NFA, a minimal DFA, or the product of two
+  engines, laid out by ELK in a worker ([ADR-0017](docs/adr/0017-lens.md)). Edges are labelled in
+  the pattern's own words, such as `\d of Python except \d of JavaScript`.
+- The path of a string is lit, and a stepper walks it with a caption: the derivative at each step,
+  the states of the NFA, or which of the two engines matches.
+- Pan and zoom by drag, buttons or keys; SVG and DOT files; the same as a table. Above 60 states
+  there is a summary instead of a picture.
+- "Open in Lens" on the witness card, the key `l`, and links that carry the state between pages.
+- `refract_core::lens`, checked step by step against the reference interpreter.
+
+### Changed
+- The Thompson construction supports look-behind, so `^`, `\b` and `(?<=…)` no longer keep it from
+  repeating a proof: such lanes now say *Proved for all strings*
+  ([ADR-0008](docs/adr/0008-lookaround-construction.md)).
+
+### Removed
+- The WebAssembly function `dfa`, replaced by `lens_automaton`, and `Store::show`.
+
 ### Added — web app UI3 (real engines)
 - CPython runs in the browser (Pyodide, loaded only when it is needed, no third-party requests),
   with the runner the oracles use. Its version is shown, and the page says so if it contradicts

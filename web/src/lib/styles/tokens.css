@@ -4,6 +4,37 @@
 
 @layer tokens, base, components;
 
+/* What stands in for Inter and Newsreader until they arrive, scaled to their width so that no line
+   breaks elsewhere and nothing moves. Measured on the text of the pages. */
+@font-face {
+  font-family: "Inter Arial";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica");
+  size-adjust: 106.1%;
+  ascent-override: 91.4%;
+  descent-override: 22.6%;
+}
+@font-face {
+  font-family: "Inter DejaVu";
+  src: local("DejaVu Sans");
+  size-adjust: 93.9%;
+  ascent-override: 103.3%;
+  descent-override: 25.6%;
+}
+@font-face {
+  font-family: "Newsreader Times";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Times");
+  size-adjust: 104.2%;
+  ascent-override: 71%;
+  descent-override: 25.9%;
+}
+@font-face {
+  font-family: "Newsreader DejaVu";
+  src: local("DejaVu Serif");
+  size-adjust: 82.5%;
+  ascent-override: 89.6%;
+  descent-override: 32.7%;
+}
+
 @layer tokens {
   :root {
     color-scheme: light;
@@ -19,15 +50,17 @@
     --same: #1e6b4a;
     --focus: #2f5da8;
     --pending: #e3e1d8;
+    --scrim: rgb(31 35 40 / 30%);
     --popover-shadow: 0 4px 16px rgb(31 35 40 / 8%);
 
     /* Type: three families, one modular scale (~1.25) */
-    --font-ui: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-serif: "Newsreader Variable", "Newsreader", Georgia, "Times New Roman", serif;
+    --font-ui: "Inter Variable", "Inter", "Inter Arial", "Inter DejaVu", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-serif: "Newsreader Variable", "Newsreader", "Newsreader Times", "Newsreader DejaVu", Georgia, "Times New Roman", serif;
     --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --text-12: 12px;
     --text-14: 14px;
     --text-16: 16px;
+    --text-18: 18px;
     --text-20: 20px;
     --text-28: 28px;
     --text-40: 40px;
@@ -55,6 +88,7 @@
     --prism-col: 120px;
     --lane-h: 72px;
     --text-max: 720px;
+    --wide-max: 1080px;
     --grid-step: 24px;
 
     /* Motion */
@@ -115,6 +149,71 @@
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  /* A page to read: Learn, Engines, About. */
+  .prose {
+    max-width: calc(var(--text-max) + 2 * var(--s-6));
+    margin: 0 auto;
+    padding: var(--s-8) var(--s-6) var(--s-12);
+    font-family: var(--font-serif);
+    font-size: var(--text-18);
+    line-height: var(--leading-prose);
+  }
+  .prose.wide {
+    max-width: calc(var(--wide-max) + 2 * var(--s-6));
+  }
+  .prose > p {
+    max-width: var(--text-max);
+  }
+  .prose h1 {
+    font-size: var(--text-40);
+    line-height: 1.2;
+  }
+  .prose h2 {
+    margin-top: var(--s-8);
+    font-size: var(--text-20);
+  }
+  .prose li {
+    margin: var(--s-2) 0;
+  }
+  .prose a {
+    color: var(--focus);
+  }
+  .prose code {
+    font-size: 0.85em;
+  }
+  .prose .hint {
+    color: var(--ink-muted);
+    font-family: var(--font-ui);
+    font-size: var(--text-12);
+  }
+  /* The dialogs over the page: command palette and shortcut sheet. */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: var(--scrim);
+  }
+  .dialog {
+    position: fixed;
+    top: 12vh;
+    left: 50%;
+    z-index: 21;
+    width: min(560px, calc(100vw - 2 * var(--s-4)));
+    max-height: 76vh;
+    overflow-y: auto;
+    padding: var(--s-6);
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: var(--line) solid var(--hairline);
+    border-radius: var(--radius);
+    box-shadow: var(--popover-shadow);
+  }
+  .dialog kbd {
+    padding: 0 var(--s-1);
+    border: var(--line) solid var(--hairline);
+    border-radius: 4px;
+    font-size: var(--text-12);
   }
   .visually-hidden {
     position: absolute;

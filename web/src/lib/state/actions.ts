@@ -2,7 +2,7 @@
 // with Vitest); the store only applies them and syncs the URL.
 import { SHIPPED, type EngineId } from "../engines";
 import type { Flavour, Operation } from "../types";
-import { LIMITS, normalize, type BenchState } from "./schema";
+import { DEFAULT_STATE, LIMITS, normalize, type BenchState, type LensState } from "./schema";
 
 export type Action =
   | { type: "regex"; value: string }
@@ -16,6 +16,7 @@ export type Action =
   | { type: "toggleEngine"; engine: EngineId }
   | { type: "baseline"; engine: EngineId }
   | { type: "example"; value: Partial<BenchState> }
+  | { type: "lens"; value: Partial<LensState> }
   | { type: "replace"; state: BenchState };
 
 export function reduce(s: BenchState, a: Action): BenchState {
@@ -52,7 +53,10 @@ export function reduce(s: BenchState, a: Action): BenchState {
     case "baseline":
       return s.engines.includes(a.engine) ? { ...s, baseline: a.engine } : s;
     case "example":
-      return normalize({ ...s, ...a.value });
+      // The string the Lens followed belonged to the regex before.
+      return normalize({ ...s, lens: DEFAULT_STATE.lens, ...a.value });
+    case "lens":
+      return normalize({ ...s, lens: { ...s.lens, ...a.value } });
     case "replace":
       return normalize(a.state);
   }

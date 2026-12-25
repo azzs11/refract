@@ -1,0 +1,36 @@
+name: Fuzz
+
+# Every night one hour per target. Started by hand before a release: 24 hours in all (four targets,
+# two runners each, three hours), which must end without a crash.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: ${{ matrix.target }} (${{ matrix.runner }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 220
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [parse_rust, parse, analyse, extract]
+        runner: ${{ fromJSON(github.event_name == 'schedule' && '[1]' || '[1, 2]') }}
+    env:
+      SECONDS_EACH: ${{ github.event_name == 'schedule' && 3600 || 10800 }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: cargo install cargo-fuzz --locked
+      - working-directory: fuzz
+        run: cargo fuzz run "$TARGET" -- -dict=dict/regex.dict -max_total_time="$SECONDS_EACH" -max_len=256 -timeout=20
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-${{ matrix.target }}-${{ matrix.runner }}
+          path: fuzz/artifacts

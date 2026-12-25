@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 3 * * *" # nightly: long property runs + fuzzing
+    - cron: "17 3 * * *" # nightly: long property runs
 
 permissions:
   contents: read
@@ -77,6 +77,18 @@ jobs:
           npm run build
           npx playwright install --with-deps chromium
           PW_CHANNEL=chromium npx playwright test
+      - name: Lighthouse, at least 95 for performance and accessibility
+        working-directory: web
+        run: PW_CHANNEL=chromium npm run lighthouse
+      - name: Every story, with axe and against its screenshot
+        if: ${{ !cancelled() }}
+        working-directory: web
+        run: npm run test:stories
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-test-results
+          path: web/test-results
 
   self-check:
     name: refract check on this repository (the GitHub Action)
@@ -134,19 +146,3 @@ jobs:
         run: |
           npm ci
           node scripts/record.mjs --check
-
-  fuzz:
-    name: fuzz parser (nightly, 1 h)
-    if: github.event_name == 'schedule'
-    timeout-minutes: 90
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@nightly
-      - run: cargo install cargo-fuzz --locked
-      - run: cd fuzz && cargo fuzz run parse_rust -- -dict=dict/rust.dict -max_total_time=3600 -max_len=256
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: fuzz-artifacts
-          path: fuzz/artifacts

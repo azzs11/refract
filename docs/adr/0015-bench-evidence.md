@@ -13,9 +13,9 @@ automaton constructions agree and the property holds for all strings".
 2. *Same* for a predicted engine needs a proof that its model and the baseline's accept the same
    strings. Agreement on the test strings is not enough; the page then shows a shortest string on
    which they part, or up to which length none was found.
-3. The Thompson construction repeats each proof (`cross_check_equivalence`). It has no
-   look-behind, and `^` is lowered to one, so it cannot repeat many everyday proofs. Those are
-   labelled "Proved, one construction", not "Proved for all strings". If the constructions ever
+3. The Thompson construction repeats each proof (`cross_check_equivalence`). A proof it cannot
+   repeat (a look-ahead inside an unbounded repetition, or its budget) is labelled "Proved, one
+   construction", not "Proved for all strings". If the constructions ever
    disagree, nothing is claimed.
 4. A witness is shown only after the reference interpreter, which shares no code with the
    automata, agrees on both sides.
@@ -25,5 +25,6 @@ automaton constructions agree and the property holds for all strings".
    explanation; others have none rather than a guess.
 
 **Consequences.** Until recorded and Pyodide results arrive (UI3), Python and Java never bend a
-beam, and the default example shows two predictions. Teaching the second construction look-behind
-would turn most "one construction" labels into full ones.
+beam, and the default example shows two predictions. Until
+UI4 the second construction had no look-behind, which `^` is lowered to, and most everyday proofs
+carried the weaker label.

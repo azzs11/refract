@@ -2,17 +2,98 @@
  "tool": "lighthouse 12.6.1",
  "url": "vite preview of web/dist (npm run build)",
  "form_factor": "mobile",
- "scores": {
-  "performance": 95,
-  "accessibility": 100,
-  "best-practices": 100,
-  "seo": 100
- },
- "metrics": {
-  "first-contentful-paint": "2.4\u00a0s",
-  "largest-contentful-paint": "2.4\u00a0s",
-  "total-blocking-time": "0\u00a0ms",
-  "cumulative-layout-shift": "0",
-  "speed-index": "2.4\u00a0s"
+ "machine": "Apple M5",
+ "runs": 3,
+ "pages": {
+  "bench": {
+   "scores": {
+    "performance": 96,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "1.8 s",
+    "largest-contentful-paint": "2.6 s",
+    "total-blocking-time": "0 ms",
+    "cumulative-layout-shift": "0.002",
+    "speed-index": "1.8 s"
+   }
+  },
+  "lens": {
+   "scores": {
+    "performance": 95,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "1.8 s",
+    "largest-contentful-paint": "2.7 s",
+    "total-blocking-time": "0 ms",
+    "cumulative-layout-shift": "0.016",
+    "speed-index": "1.8 s"
+   }
+  },
+  "learn": {
+   "scores": {
+    "performance": 99,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "1.5 s",
+    "largest-contentful-paint": "2.1 s",
+    "total-blocking-time": "0 ms",
+    "cumulative-layout-shift": "0.001",
+    "speed-index": "1.5 s"
+   }
+  },
+  "tour": {
+   "scores": {
+    "performance": 95,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "1.8 s",
+    "largest-contentful-paint": "2.7 s",
+    "total-blocking-time": "0 ms",
+    "cumulative-layout-shift": "0",
+    "speed-index": "1.8 s"
+   }
+  },
+  "engines": {
+   "scores": {
+    "performance": 96,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "1.9 s",
+    "largest-contentful-paint": "2.4 s",
+    "total-blocking-time": "0 ms",
+    "cumulative-layout-shift": "0",
+    "speed-index": "1.9 s"
+   }
+  },
+  "about": {
+   "scores": {
+    "performance": 98,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "1.7 s",
+    "largest-contentful-paint": "2.3 s",
+    "total-blocking-time": "0 ms",
+    "cumulative-layout-shift": "0.002",
+    "speed-index": "1.7 s"
+   }
+  }
  }
 }

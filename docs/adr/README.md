@@ -19,5 +19,8 @@ consequences. Status values: accepted, superseded (with a link).
 | [0014](0014-web-and-integrations.md) | Web app in WASM; integrations reuse the CLI | accepted |
 | [0015](0015-bench-evidence.md) | What the Bench may claim: predictions, proofs, live runs | accepted |
 | [0016](0016-recordings-and-pyodide.md) | Real engines for the web app: recordings, and CPython in the browser | accepted |
+| [0017](0017-lens.md) | The Lens: what is drawn, and how | accepted |
+| [0018](0018-learn-and-engines.md) | Tours and the engines table say only what an engine did | accepted |
+| [0019](0019-shell-and-stories.md) | One list of commands, and a picture of every state | accepted |
 | [0008](0008-lookaround-construction.md) | Exact look-around by continuations and look-behind context | accepted |
 | [0009](0009-engine-measured-tables-and-oracle.md) | Tables measured from each engine; one oracle protocol | accepted |
