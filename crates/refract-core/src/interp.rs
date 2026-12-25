@@ -33,6 +33,7 @@ pub struct Interp<'a> {
     steps: std::cell::Cell<u64>,
     limit: u64,
     js: bool,
+    java: bool,
     /// The input is UTF-16 units; elsewhere a unit only occurs where `split` made it.
     units: bool,
 }
@@ -55,6 +56,7 @@ pub fn is_match(re: &Regex, op: Op, input: &str, step_limit: u64) -> Result<bool
         steps: std::cell::Cell::new(0),
         limit: step_limit,
         js: re.flavor == Flavor::JavaScript,
+        java: re.flavor == Flavor::Java,
         units: re.domain == crate::ir::Domain::Utf16,
     };
     let groups = re.captures.len() + 1;
@@ -443,10 +445,11 @@ impl Interp<'_> {
                 caps[g] = None;
             }
             let r = self.m(sub, pos, caps, &mut |p, caps: &mut Caps| {
-                if p == pos && count >= min {
+                if p == pos && (count >= min || self.java) {
                     // An empty iteration after `min` ends the loop. ECMAScript rejects it (and
                     // its captures); CPython (`MAX_UNTIL`) and the JDK (`Loop`, `Ques`) keep it
-                    // and go on: `()?\1` matches "" there.
+                    // and go on: `()?\1` matches "" there. The JDK's `Loop` does so before
+                    // `min` too: `a(?:\B|b){2}` does not match "ab".
                     return if self.js { Ok(false) } else { k(p, caps) };
                 }
                 self.rep(sub, min, max, greedy, groups, count + 1, p, caps, k)

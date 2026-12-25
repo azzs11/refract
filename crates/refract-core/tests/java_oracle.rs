@@ -265,6 +265,10 @@ fn inside_a_pair() -> impl Strategy<Value = String> {
             "(?:\\B.)*",
             "(?:(?!a).){2,}",
             "(?>.)",
+            "(?:\\B|b){2}",
+            "(?:^|b){2,}",
+            "(?:(?<=a)|.){2,3}",
+            "(?:|b){2}",
             "|",
         ][..],
     );
@@ -455,7 +459,7 @@ fn known_cases() {
     );
 }
 
-/// UTF-16 stepping, from docs/findings.md, as JDK 25 answered.
+/// UTF-16 stepping and the loop rule of docs/findings.md, as JDK 25 answered.
 #[test]
 fn known_searches() {
     let cases = [
@@ -468,6 +472,8 @@ fn known_searches() {
         ("(?<=..𐀀{0})x", "a😀x", true),
         (r"\B.a", "b😀a", true),
         (r"\B[^b]", "a😀a", false),
+        (r"^a(?:\B|b){2}$", "ab", false),
+        (r"^a(?:|b){2}$", "ab", true),
     ];
     for (p, h, want) in cases {
         let ir = parse(Flavor::Java, p).expect(p);

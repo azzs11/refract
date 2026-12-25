@@ -340,6 +340,7 @@ pub fn lower(re: &Regex, op: Op, budget: &Budget) -> Result<Re> {
     let lw = Lowerer {
         budget,
         next_var: std::cell::Cell::new(0),
+        java: re.flavor == Flavor::Java,
         // JS without `u` matches UTF-16 code units (ADR-0007): Σ is every code unit.
         sigma: match re.domain {
             crate::ir::Domain::Scalars => CharSet::full(),
@@ -391,6 +392,7 @@ pub fn lower_starts_within(re: &Regex, k: u32, budget: &Budget) -> Result<Re> {
     let lw = Lowerer {
         budget,
         next_var: std::cell::Cell::new(0),
+        java: re.flavor == Flavor::Java,
         sigma: match re.domain {
             crate::ir::Domain::Scalars => CharSet::full(),
             crate::ir::Domain::Utf16 => CharSet::units(),
@@ -412,6 +414,21 @@ fn may_be_empty(n: &Node) -> bool {
         NodeKind::Repeat(r) => r.min == 0 || may_be_empty(&r.sub),
         _ => true,
     }
+}
+
+/// Is there a place where `n` matches the empty string and another where it does not?
+fn may_be_empty_on_condition(n: &Node) -> bool {
+    let mut condition = false;
+    n.walk(&mut |m| {
+        condition |= matches!(
+            m.kind,
+            NodeKind::Assert(_)
+                | NodeKind::Look(_)
+                | NodeKind::Backref(..)
+                | NodeKind::Conditional(_)
+        );
+    });
+    condition && may_be_empty(n)
 }
 
 /// Can a match of `n` look at its surroundings before it reads a character?
@@ -484,6 +501,7 @@ struct Lowerer<'a> {
     next_var: std::cell::Cell<u32>,
     /// Σ: every character a haystack position can hold.
     sigma: CharSet,
+    java: bool,
 }
 
 fn behind(sub: Re, negated: bool) -> Re {
@@ -618,6 +636,7 @@ impl Lowerer<'_> {
             NodeKind::Group(g) => self.node(&g.sub, k)?,
             NodeKind::Repeat(r) if r.possessive => self.atomic(n, k)?,
             NodeKind::Repeat(r) => {
+                self.check_rounds(r, n.span)?;
                 let mut acc = match r.max {
                     // Optional copies, innermost first.
                     Some(max) if max - r.min <= MAX_CPS_UNROLL => {
@@ -786,6 +805,18 @@ impl Lowerer<'_> {
         }
     }
 
+    /// In the JDK a round that reads nothing ends the loop, even if more are due. The copies this
+    /// lowering makes only show that if such a round is possible in some places and not in others.
+    fn check_rounds(&self, r: &crate::ir::Repeat, span: Span) -> Result<()> {
+        if self.java && r.min >= 2 && may_be_empty_on_condition(&r.sub) {
+            return Err(Self::unsupported(
+                span,
+                "a Java loop of two or more rounds that may be empty on a condition is not analysed yet",
+            ));
+        }
+        Ok(())
+    }
+
     /// A node with no look-ahead inside: its own language.
     fn local(&self, n: &Node) -> Result<Re> {
         Ok(match &n.kind {
@@ -810,6 +841,7 @@ impl Lowerer<'_> {
                 ));
             }
             NodeKind::Repeat(r) => {
+                self.check_rounds(r, n.span)?;
                 for c in [Some(r.min), r.max].into_iter().flatten() {
                     if c > self.budget.max_repeat {
                         return Err(Error::budget(format!(
