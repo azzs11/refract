@@ -73,7 +73,7 @@ impl Oracles {
     /// Engine name and version, e.g. `python 3.15.2`.
     pub fn label(&mut self, flavor: Flavor) -> String {
         match flavor {
-            Flavor::Rust => "rust regex 1.13 (in-process)".to_string(),
+            Flavor::Rust => "rust 1.13.2 (in-process)".to_string(),
             f => match kind(f).map(|k| self.engine(k)) {
                 Some(Ok(e)) => format!("{} {}", e.kind().name(), e.version()),
                 Some(Err(e)) => e,

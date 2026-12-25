@@ -9,5 +9,5 @@ verdict    DIFFERENT
 witness    "٠"  (length 1, shortest possible)
            a matches it, b does not
 status     confirmed on the real engines
-           a: match on rust regex 1.13 (in-process)
-           b: no match on rust regex 1.13 (in-process)
+           a: match on rust 1.13.2 (in-process)
+           b: no match on rust 1.13.2 (in-process)
