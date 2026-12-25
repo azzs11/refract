@@ -417,11 +417,13 @@ mod tests {
         assert_eq!(check(js, (Flavor::Go, r"\d+$")), CrossCheck::Agrees);
         let py = (Flavor::Python, "a|b");
         assert_eq!(check(py, (Flavor::Go, "[ab]")), CrossCheck::Agrees);
-        // Look-behind exists in the derivative construction only, and `^` is lowered to one.
-        for p in ["(?<=a)b", "^a"] {
-            let r = check((Flavor::Python, p), (Flavor::Java, p));
-            assert!(matches!(r, CrossCheck::NotRun(_)), "{p}: {r:?}");
+        for p in ["(?<=a)b", "^a", r"\bab\b"] {
+            let r = check((Flavor::Python, p), (Flavor::Python, p));
+            assert_eq!(r, CrossCheck::Agrees, "{p}");
         }
+        // A look-ahead inside an unbounded repetition is left to the derivative construction.
+        let p = (Flavor::Python, "(?:a(?=b)|b)*c");
+        assert!(matches!(check(p, p), CrossCheck::NotRun(_)));
     }
 
     #[test]

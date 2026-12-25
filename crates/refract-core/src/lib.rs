@@ -21,6 +21,7 @@ pub mod extract;
 pub mod flavor;
 pub mod interp;
 pub mod ir;
+pub mod lens;
 pub mod minimize;
 pub mod print;
 pub mod redos;

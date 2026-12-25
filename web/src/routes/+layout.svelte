@@ -10,8 +10,6 @@
   let { children }: { children: Snippet } = $props();
 </script>
 
-<svelte:head><title>Refract: the Bench</title></svelte:head>
-
 <PatternDefs />
 <TopNav />
 {@render children()}

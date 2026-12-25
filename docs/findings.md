@@ -27,11 +27,13 @@ behaviour rather than Refract bugs (plan §9, Gauntlet triage). Each entry has a
   halves of 😀, where both sides read as lone surrogates, i.e. non-word).
 - Cause (Pattern.java, jdk-25-ga): `compile()` uses `Start` (advances one UTF-16 unit) unless
   `hasSupplementary` is set — by astral pattern text, `\P{..}`, or any character predicate that is
-  not a `BmpCharPredicate` (`.`, negated classes and escapes, `(?iu)` literals and ranges, most
+  not a `BmpCharPredicate` (negated classes and escapes, `(?iu)` literals and ranges, most
   `\p{..}`). A root starting with `^`/`\A` has no search loop.
-- How Refract handles it: the Java parser ports `hasSupplementary`; search adds every haystack with
-  an astral character when the pattern can match empty at such an isolated position (same rule as
-  V8, `Quirks::mid_pair_search`). Found by `tests/java_oracle.rs` with astral haystacks.
+- `.` does not set it, although it matches the second half of a pair: `\B.` finds a match inside 😀 in
+  `a😀a`, and `\B[^b]` does not.
+- How Refract handles it: the Java parser ports `hasSupplementary`; search also starts the pattern
+  after the first half of each pair (`Quirks::mid_pair_search`, `regular::after_half`).
+  Found by `tests/java_oracle.rs` with astral haystacks.
 
 ## JDK: `\b` ignores combining marks after an astral base character
 
@@ -41,6 +43,40 @@ behaviour rather than Refract bugs (plan §9, Gauntlet triage). Each entry has a
   low surrogate, which is neither a letter/digit nor a mark, and stops.
 - How Refract handles it: the base-character scan in Java's `\b` only passes BMP characters
   (`regular::java_word_boundary`, `interp::java_base_before`).
+
+## JDK: the reach of a look-behind overflows
+
+- Engine: JDK 25.0.5.1. `(?<=xa*)c` finds `c` in `xaac`; `(?<=xa*b*)c` does not in `xaabbc`, nor in
+  `xc`; and `(?<=xa*)c|😀` no longer finds it in `xaac`. `(?<=x?y?a*)c` finds `c` in `ac`, not in `c`.
+- Cause (Pattern.java, jdk-25-ga): an unbounded greedy loop over one character adds `MAX_REPS`
+  (2³¹−1) to the maximum length of the look-behind and leaves it valid, so the sum wraps to a negative
+  number. `Behind.match` starts at `i - rmax`, which wraps back to no limit in the first case and lies
+  behind `i` in the second. `BehindS`, used when the pattern text has a supplementary character
+  after the look-behind opens, counts `-rmax` characters and gets zero.
+- How Refract handles it: modelled (`flavor::java::window`), except where the reach depends on the
+  position, which is reported as unsupported. Until UI5 the first case was wrongly predicted never to
+  match. Found by the probes of `spec/constructs.json`; checked by `lookbehinds_match_java`.
+
+## JDK: look-behinds step back by UTF-16 units
+
+- Engine: JDK 25.0.5.1. `(?<!\p{L})x` finds `x` in `𐀀x`, although 𐀀 is a letter; `(?<=..)x` does not
+  find it in `😀x`, but does in `😀ax`.
+- Cause (Pattern.java, jdk-25-ga): `Behind` tries every start between two distances in UTF-16 units, also
+  the one inside a surrogate pair, where `Character.codePointAt` reads a lone surrogate. `BehindS` steps
+  over whole characters; it is used only if the pattern *text* has a supplementary character after the
+  look-behind opens. `\x{10000}` does not count.
+- How Refract handles it: modelled in the automata and in the interpreter (`Look::units`). Until then,
+  translations into Java with such look-behinds, among them every Python `\b` and `\B`, were called
+  proven although the JDK disagrees on characters outside the BMP. They now carry `𐀀{0}`, which selects
+  `BehindS`. Checked by `lookbehinds_match_java` and `starts_inside_a_pair_match_java`.
+
+## JDK: an empty round ends a loop before its minimum
+
+- Engine: JDK 25.0.5.1. `a(?:\B|b){2}` does not match `ab`; Python and V8 match it.
+- Cause: `Loop.match` goes on to what follows the loop when the last round read nothing, without looking
+  at the minimum. That is harmless if the round could be empty anywhere, since it can come last.
+- How Refract handles it: the interpreter follows the rule; the automata report such loops as
+  unsupported (`regular::check_rounds`). Found by `starts_inside_a_pair_match_java`.
 
 ## JDK: failed start positions of the outermost greedy group loop are remembered
 

@@ -44,6 +44,26 @@ pub fn print(re: &Regex, target: Flavor) -> Result<String> {
     })
 }
 
+/// Matches nothing, but a literal character outside the BMP in the pattern text makes the JDK step
+/// back over whole characters in the look-behinds that open before it (docs/findings.md). An
+/// escape would not do.
+const WHOLE_CHARACTERS: &str = "\u{10000}{0}";
+
+/// Could it matter to a look-behind with this body that the JDK steps back by UTF-16 units?
+fn splits_pairs(body: &Node) -> bool {
+    let astral = CharSet::astral();
+    let mut reads = false;
+    walk(body, &mut |m| match &m.kind {
+        NodeKind::Class(s) => reads |= !s.intersect(&astral).is_empty(),
+        NodeKind::Literal(c) => reads |= u32::from(*c) > 0xFFFF,
+        _ => {}
+    });
+    // One class that has all of them and the surrogates matches the half as it does the whole.
+    let same = matches!(&body.kind, NodeKind::Class(s)
+        if s.has_surrogates() == Some(true) && astral.difference(s).is_empty());
+    reads && !same
+}
+
 fn walk(n: &Node, f: &mut dyn FnMut(&Node)) {
     f(n);
     match &n.kind {
@@ -422,11 +442,18 @@ impl Printer {
         if word == WordSet::Java || !self.lookaround() {
             return Err(self.unsupported(n, "word boundary over this source's word characters"));
         }
-        let w = self.set(&word.chars());
-        Ok(if negated {
-            format!("(?:(?<={w})(?={w})|(?<!{w})(?!{w}))")
+        let chars = word.chars();
+        let w = self.set(&chars);
+        // In the second look-behind, it counts for the first one too.
+        let whole = if self.t == Flavor::Java && !chars.intersect(&CharSet::astral()).is_empty() {
+            WHOLE_CHARACTERS
         } else {
-            format!("(?:(?<={w})(?!{w})|(?<!{w})(?={w}))")
+            ""
+        };
+        Ok(if negated {
+            format!("(?:(?<={w})(?={w})|(?<!{w}{whole})(?!{w}))")
+        } else {
+            format!("(?:(?<={w})(?!{w})|(?<!{w}{whole})(?={w}))")
         })
     }
 
@@ -443,7 +470,10 @@ impl Printer {
                 return Err(self.unsupported(n, "unbounded look-behind"));
             }
         }
-        let body = self.node(&l.sub, Ctx::Top)?;
+        let mut body = self.node(&l.sub, Ctx::Top)?;
+        if self.t == Flavor::Java && l.behind && !l.units && splits_pairs(&l.sub) {
+            body.push_str(WHOLE_CHARACTERS);
+        }
         let open = match (l.behind, l.negated) {
             (false, false) => "(?=",
             (false, true) => "(?!",
@@ -603,6 +633,24 @@ mod tests {
                     assert_eq!(v, Ok(Verdict::Equivalent), "{from}:{p} -> {to}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn java_lookbehinds_step_over_whole_characters() {
+        for (p, marked) in [
+            (r"(?<!\w)x", true),
+            (r"(?<=..)x", true),
+            (r"(?<![^a]b)x", true),
+            (r"\B", true),
+            (r"(?<=[^a])x", false),
+            (r"(?<!ab)x", false),
+        ] {
+            let v = roundtrip(Flavor::Python, p, Flavor::Java, Op::Search);
+            assert_eq!(v, Ok(Verdict::Equivalent), "{p}");
+            let text = parse(Flavor::Python, p).and_then(|re| print(&re, Flavor::Java));
+            let has = text.map(|t| t.contains(WHOLE_CHARACTERS));
+            assert_eq!(has, Ok(marked), "{p}");
         }
     }
 

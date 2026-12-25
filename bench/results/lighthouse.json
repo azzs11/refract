@@ -2,17 +2,96 @@
  "tool": "lighthouse 12.6.1",
  "url": "vite preview of web/dist (npm run build)",
  "form_factor": "mobile",
- "scores": {
-  "performance": 95,
-  "accessibility": 100,
-  "best-practices": 100,
-  "seo": 100
- },
- "metrics": {
-  "first-contentful-paint": "2.4\u00a0s",
-  "largest-contentful-paint": "2.4\u00a0s",
-  "total-blocking-time": "0\u00a0ms",
-  "cumulative-layout-shift": "0",
-  "speed-index": "2.4\u00a0s"
+ "pages": {
+  "bench": {
+   "scores": {
+    "performance": 94,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "2.5\u00a0s",
+    "largest-contentful-paint": "2.6\u00a0s",
+    "total-blocking-time": "0\u00a0ms",
+    "cumulative-layout-shift": "0",
+    "speed-index": "2.5\u00a0s"
+   }
+  },
+  "lens": {
+   "scores": {
+    "performance": 94,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "2.5\u00a0s",
+    "largest-contentful-paint": "2.6\u00a0s",
+    "total-blocking-time": "0\u00a0ms",
+    "cumulative-layout-shift": "0.016",
+    "speed-index": "2.5\u00a0s"
+   }
+  },
+  "learn": {
+   "scores": {
+    "performance": 95,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "2.3\u00a0s",
+    "largest-contentful-paint": "2.4\u00a0s",
+    "total-blocking-time": "0\u00a0ms",
+    "cumulative-layout-shift": "0",
+    "speed-index": "2.3\u00a0s"
+   }
+  },
+  "tour": {
+   "scores": {
+    "performance": 93,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "2.5\u00a0s",
+    "largest-contentful-paint": "2.6\u00a0s",
+    "total-blocking-time": "0\u00a0ms",
+    "cumulative-layout-shift": "0.045",
+    "speed-index": "2.5\u00a0s"
+   }
+  },
+  "engines": {
+   "scores": {
+    "performance": 96,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "2.3\u00a0s",
+    "largest-contentful-paint": "2.3\u00a0s",
+    "total-blocking-time": "0\u00a0ms",
+    "cumulative-layout-shift": "0.014",
+    "speed-index": "2.3\u00a0s"
+   }
+  },
+  "about": {
+   "scores": {
+    "performance": 95,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+   },
+   "metrics": {
+    "first-contentful-paint": "2.2\u00a0s",
+    "largest-contentful-paint": "2.4\u00a0s",
+    "total-blocking-time": "0\u00a0ms",
+    "cumulative-layout-shift": "0.001",
+    "speed-index": "2.2\u00a0s"
+   }
+  }
  }
 }

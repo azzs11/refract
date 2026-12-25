@@ -191,6 +191,22 @@ impl CharSet {
             .is_ok()
     }
 
+    /// Whether a set that stands for code points holds the surrogates, which it cannot store. A
+    /// range over them or a complement has both of their neighbours, and a class of characters
+    /// neither. `None` if the neighbours differ.
+    pub fn has_surrogates(&self) -> Option<bool> {
+        let (below, above) = (
+            self.contains_u32(SURROGATE_LO - 1),
+            self.contains_u32(SURROGATE_HI + 1),
+        );
+        (below == above).then_some(below)
+    }
+
+    /// Characters outside the BMP: two UTF-16 units each.
+    pub fn astral() -> CharSet {
+        CharSet::from_ranges([(0x1_0000, MAX_CHAR)])
+    }
+
     /// Every UTF-16 code unit: BMP scalars plus the pseudo points for surrogates.
     pub fn units() -> CharSet {
         CharSet::from_ranges([(0, 0xD7FF), (0xE000, 0xFFFF), (PSEUDO_BASE, MAX_PSEUDO)])

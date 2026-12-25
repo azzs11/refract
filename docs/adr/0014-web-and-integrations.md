@@ -1,6 +1,6 @@
 # ADR-0014: Web app in WebAssembly, and integrations that reuse the CLI
 
-**Status:** accepted (P7).
+**Status:** accepted (P7). The layout decision in point 1 is replaced by [ADR-0017](0017-lens.md).
 
 **Context.** Plan §11 asks for a browser app where "core analysis runs in WASM, nothing sent to
 a server", and §4/§7 for a CI action, an editor extension and an MCP server. Every claim must
