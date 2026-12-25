@@ -12,13 +12,15 @@
   const top = $derived(mid - 34);
   const bottom = $derived(mid + 34);
   const exits = $derived(engines.map((_, i) => mid - 18 + (36 * (i + 0.5)) / Math.max(1, engines.length)));
+  /** Where the right face is at a height. */
+  const face = (y: number) => 54 + (24 * (y - top)) / (bottom - top);
 </script>
 
 <svg class="prism" width={W} {height} viewBox={`0 0 ${W} ${height}`} aria-hidden="true" focusable="false">
   <path class="beam-in" d={`M0 ${mid} H38`} pathLength="1" />
   <path class="glass" d={`M30 ${bottom} L54 ${top} L78 ${bottom} Z`} />
   {#each engines as e, i (e.id)}
-    {#if centres[i] !== undefined}<path class="ray" style={`stroke:${e.ink}`} d={`M${66 - Math.abs(exits[i]! - mid) * 0.3} ${exits[i]} C 96 ${exits[i]}, 100 ${centres[i]}, ${W} ${centres[i]}`} pathLength="1" />{/if}
+    {#if centres[i] !== undefined}<path class="ray" style={`stroke:${e.ink}`} d={`M${face(exits[i]!)} ${exits[i]} C 96 ${exits[i]}, 100 ${centres[i]}, ${W} ${centres[i]}`} pathLength="1" />{/if}
   {/each}
 </svg>
 
