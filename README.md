@@ -134,13 +134,16 @@ real engines: **0 contradictions** with the model. The method and its limits are
   predicted by their models and marked *Not confirmed*. Each engine is compared with the baseline
   over all strings (median 12 ms in WebAssembly; Lighthouse 96/100/100/100:
   [bench/results/web.md](bench/results/web.md)). The Lens draws the parse tree, the NFA, the DFA or the product
-  of two engines and walks a string through it. A guided tour runs on the Bench itself, and the Engines page
+  of two engines and walks a string through it. The Stress page shows how the time of a match grows with the text
+  on each engine, the string that makes it slow, and a rewrite if one is proved. A guided tour runs on the Bench itself, and the Engines page
   shows which constructs each pinned engine has, rejects, or reads differently, as the engines answered. `cd web && npm ci && npm run wasm && npm run dev`;
   `npm run storybook` shows every component in every state. Ctrl or Command plus K has all commands, `?` the keys.
 
   ![The Bench: Python and Java match ^\d+$ on "123" and a newline, JavaScript and Go do not. The witness drawer shows what each engine answered.](docs/images/bench.png)
 
   ![The Lens: the product automaton of JavaScript and Python, with the path to a string on which they differ.](docs/images/lens.png)
+
+  ![The Stress page: time against the length of the text for ^(\w+\s?)*$. JavaScript and Python are exponential, Java is polynomial and Go is linear.](docs/images/stress.png)
 
 - **`refract check src/`** finds regex literals in Python, JS/TS, Go, Java and Rust files and
   reports patterns the engine rejects, predicted ReDoS, and (`--targets js,go`) meaning changes,
@@ -175,7 +178,9 @@ real engines: **0 contradictions** with the model. The method and its limits are
    ambiguity of the backtracking NFA (exponential / polynomial degree) with an attack string,
    per-engine models (Go and Rust linear; V8's linear fallback and where it stops applying; the
    JDK's loop memo, which makes `(a+)+` quadratic, not exponential), then the attack is timed on
-   each engine and the prediction is only called confirmed when the measured curve agrees.
+   each engine and the prediction is only called confirmed when the measured curve agrees. Where it
+   can, it offers a rewrite that is proved to match the same strings and has no ambiguous loop
+   ([ADR-0020](docs/adr/0020-stress-and-rewrites.md)).
 8. **Verified translation** ([ADR-0013](docs/adr/0013-verified-translation.md)): the IR is
    printed in the target using only shorthands the *target* resolves to the same characters,
    re-parsed by the target's front-end, and proven equivalent; constructs with no form are named.
@@ -195,7 +200,8 @@ real engines: **0 contradictions** with the model. The method and its limits are
 | Derivative vs Thompson, Hopcroft vs Brzozowski | 1,000,000 random terms, identical minimal DFAs | `tests/double_construction.rs` |
 | Witness valid, shortest (brute force ≤ 6), identical across engines | 100,000 random pairs | `tests/equiv_props.rs` |
 | Bugs the oracles caught (all fixed, kept as regressions) | 2 in the Rust parser (plus 1 slow path), 2 in the Python parser, 5 in the oracle runners, 9 in JS/Go/Java parsing, lowering and printing, 1 in the reference interpreter (empty loop iterations keep their captures in CPython and the JDK) | test files, [docs/findings.md](docs/findings.md) |
-| ReDoS prediction vs measured engines (65 patterns, search) | precision 100% on Python, V8 and the JDK; recall 97.6% / 97.6% / 97.0%; 110 verdicts confirmed super-linear by timing. recheck 4.5.0: 100% / 100% / 80.5% precision (it models one engine); regexploit 1.0.0: recall 48.8% / 48.8% / 60.6% | [bench/results/redos.md](bench/results/redos.md) |
+| ReDoS prediction vs measured engines (65 patterns, search) | precision 100% on Python, V8 and the JDK; recall 97.6% / 97.6% / 97.0%; 111 verdicts confirmed super-linear by timing. recheck 4.5.0: 100% / 100% / 80.5% precision (it models one engine); regexploit 1.0.0: recall 48.8% / 48.8% / 60.6% | [bench/results/redos.md](bench/results/redos.md) |
+| ReDoS rewrites: same strings, no ambiguous loop | offered for 27 of 40 / 27 of 40 / 23 of 32 patterns predicted super-linear on Python, V8 and the JDK; all 77 measured linear on the attack that slows the original | [bench/results/rewrites.md](bench/results/rewrites.md), `tests/rewrites.rs` |
 | Translations parse in the target and never change meaning | 50,000 random patterns × 5 source × 5 target flavours, 0 printer bugs, 0 differences (except V8's mid-surrogate search positions, which have no form elsewhere) | `tests/translation.rs` |
 | Verified translations on the real engines | 20,000 random Python↔JS patterns; every coverage string gets the model's answer on CPython and V8 | `tests/translation_engines.rs` |
 | Regex literals found in source files | 20,000 random files per language, no panics; a planted call is always found | `tests/extract_props.rs` |

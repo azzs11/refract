@@ -5,6 +5,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — web app, Stress page
+- `/stress`: how the time of a match grows with the text on each engine, the predicted class, the string
+  that makes it slow, and a rewrite if one is proved. Six examples have curves recorded on the pinned
+  engines; a button times JavaScript and Python in the browser
+  ([ADR-0020](docs/adr/0020-stress-and-rewrites.md)).
+
+### Added — ReDoS lab
+- `refract redos` offers a rewrite without the ambiguous loop when it is proved to match the same strings
+  (`rewrite`, or `no_rewrite` with the reason, in JSON).
+- `--max-length` limits the length of the texts that are timed.
+- An engine that runs out of stack is reported with the length at which it happened. Before, the time to
+  the error was taken for the time of a match.
+
+### Fixed — ReDoS lab
+- Python: `^(\d|\w)*$` was predicted exponential. CPython merges alternatives of one character each into
+  one class, so it is linear ([docs/findings.md](docs/findings.md)).
+- `(?<!\s)\s+$` was predicted quadratic: a look-behind can stop the search from starting again, and so
+  can `^`.
+- A curve that went from microseconds to a long run in two or three steps was called linear.
+
 ## [0.6.0] — 2026-12-25
 
 The web app rebuilt to its design spec: the Bench, the Lens, a tour, the engines table and the
