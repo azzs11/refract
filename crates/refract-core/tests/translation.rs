@@ -18,11 +18,12 @@ const TOKENS: &[&str] = &[
     "\\\\", "\\x41", "\\u00e9", "\\p{L}", "\\pN", "\\1",
 ];
 
-const FLAVORS: [Flavor; 5] = [
+const FLAVORS: [Flavor; 6] = [
     Flavor::JavaScript,
     Flavor::Python,
     Flavor::Go,
     Flavor::Java,
+    Flavor::Pcre2,
     Flavor::Rust,
 ];
 
@@ -34,7 +35,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(cases(5_000)))]
 
     #[test]
-    fn printed_translations_parse_and_never_differ(p in pattern(), from in 0usize..5) {
+    fn printed_translations_parse_and_never_differ(p in pattern(), from in 0usize..6) {
         let from = FLAVORS[from];
         let src_text = if from == Flavor::JavaScript { format!("/{p}/u") } else { p.clone() };
         let Ok(src) = parse(from, &src_text) else { return Ok(()) };

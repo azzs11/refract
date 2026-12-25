@@ -88,6 +88,13 @@ pub fn translate_for(src: &Regex, to: Flavor, scope: Scope, budget: &Budget) -> 
     };
     let dst = match parse(to, &text) {
         Ok(d) => d,
+        // The text is valid, but PCRE2 is known to misread it (docs/findings.md).
+        Err(e) if to == Flavor::Pcre2 && e.kind == crate::ErrorKind::Unsupported => {
+            return Ok(Outcome::Unsupported {
+                construct: e.message,
+                span: src.root.span,
+            });
+        }
         Err(e) => {
             return Ok(Outcome::PrinterBug {
                 text,
@@ -192,10 +199,16 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn what_pcre2_misreads_is_not_offered() {
+        let o = go(Flavor::JavaScript, "/(?<=(?:$|a))b/u", Flavor::Pcre2);
+        assert!(matches!(o, Outcome::Unsupported { .. }), "{o:?}");
+    }
+
     /// `𐀀` ends in a surrogate, not in a letter, to a Java look-behind.
     #[test]
     fn look_behinds_by_units_stay_in_java() {
-        for to in [Flavor::Python, Flavor::JavaScript] {
+        for to in [Flavor::Python, Flavor::JavaScript, Flavor::Pcre2] {
             let Outcome::Unsupported { construct, .. } = go(Flavor::Java, r"(?<=\p{L})", to) else {
                 panic!("{to}")
             };

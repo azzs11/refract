@@ -10,7 +10,12 @@ use refract_regex::redos::{Growth, analyse};
 use refract_regex::rewrite::make_safe;
 use refract_regex::{Budget, Flavor, Op, parse};
 
-const FLAVORS: [Flavor; 3] = [Flavor::Python, Flavor::JavaScript, Flavor::Java];
+const FLAVORS: [Flavor; 4] = [
+    Flavor::Python,
+    Flavor::JavaScript,
+    Flavor::Java,
+    Flavor::Pcre2,
+];
 
 /// Mostly loops: that is where the rules are.
 const TOKENS: &[&str] = &[

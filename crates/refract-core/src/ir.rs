@@ -90,7 +90,7 @@ pub enum NodeKind {
     /// Backreference to a capture group (1-based), with the engine's comparison rule. Not
     /// regular: analysed by the bounded interpreter (ADR-0011).
     Backref(u32, BackrefCase),
-    /// `(?(group)yes|no)`: match `yes` if the group participated, else `no` (Python, PCRE).
+    /// `(?(group)yes|no)`: match `yes` if the group participated, else `no` (Python, PCRE2).
     Conditional(Conditional),
 }
 
@@ -175,6 +175,9 @@ pub enum Assertion {
     JavaLineStart {
         unix: bool,
     },
+    /// PCRE2 multi-line `^`: at the start or after a `\n`, but not after one that ends the
+    /// haystack.
+    PcreLineStart,
     WordBoundary {
         word: WordSet,
     },
@@ -208,6 +211,8 @@ pub enum WordSet {
     Rust,
     /// CPython's `\w` (`str.isalnum()` or `_`), measured.
     Python,
+    /// PCRE2's `\w` with Unicode properties, measured.
+    Pcre2,
     /// JS `\w` under `iu`: ASCII word chars plus U+017F and U+212A.
     JsIgnoreCaseUnicode,
     /// Java: ASCII word chars, plus a non-spacing mark that follows (through other marks) a
@@ -237,6 +242,7 @@ impl WordSet {
             WordSet::Ascii => crate::unicode::posix_class("word").unwrap_or_default(),
             WordSet::Rust => crate::unicode::perl_word().clone(),
             WordSet::Python => crate::tables::python_word().clone(),
+            WordSet::Pcre2 => crate::tables::pcre2_word().clone(),
             WordSet::JsIgnoreCaseUnicode => crate::tables::js_word_iu().clone(),
             // The context-free part; `regular` adds the mark rule.
             WordSet::Java => crate::unicode::posix_class("word").unwrap_or_default(),
@@ -252,6 +258,8 @@ pub enum BackrefCase {
     Python {
         ascii: bool,
     },
+    /// PCRE2 `(?i)`: the measured case-insensitive relation. The flag `r` does not restrict it.
+    Pcre2,
     /// JS `i`: Canonicalize (toUpperCase-based without `u`, simple case folding with `u`).
     Js {
         unicode: bool,

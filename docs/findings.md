@@ -122,6 +122,37 @@ behaviour rather than Refract bugs (plan §9, Gauntlet triage). Each entry has a
   whole pattern.
 - How Refract handles it: such patterns are reported as unsupported. Found by `prediction_matches_cpython`.
 
+## PCRE2: auto-possessification changes what matches
+
+- Engine: PCRE2 10.44 (PHP 8.6.1), with `u`; with and without the JIT compiler.
+- Repro: `preg_match('/^.*\R$/Du', "abc\r")` → `0`, with `(*NO_AUTO_POSSESS)` in front → `1`. The same for
+  `^\w+\p{Mn}$` on `a` with U+0301, `^\P{Lu}*\D$` on a newline, and `^\p{Xan}*\P{L&}$` on `1`.
+- Cause (`pcre2_auto_possess.c`): a repetition becomes possessive if a table says that it has no character in
+  common with what follows. The tables are wrong for `.` before `\R` (a lone `\r` is not a newline for `.`),
+  and `\R` before `.`; for `\w` with marks and connectors, which it matches since 10.43 (the check still knows letters,
+  numbers and `_`); for two negated properties of one kind (`\P{Lu}` and `\P{Nd}` share most characters); and for
+  `L&` with alphanumerics, of which it is only a part. PCRE2 10.50 fixes the case of two negated properties (its
+  ChangeLog, #1112). With `(?aS)`, also for `\S` with `\R`, `\h` and `\v`.
+- How Refract handles it: modelled (`flavor::pcre2_auto_possess`), see
+  [spec/flavours/pcre2.md](../spec/flavours/pcre2.md). Found by `prediction_matches_pcre2`, on `\p{^Lu}*\D`; checked for
+  2,116 pairs of neighbours in 11 surroundings by `auto_possessification`.
+
+## PCRE2: the JIT compiler ends the text at a look-behind
+
+- Engine: PCRE2 10.44 (PHP 8.6.1). `(?<=(?:$|a))b` finds `b` in `cb` with the JIT compiler and not with `(*NO_JIT)`;
+  `(?<=x(?>a{1,3}))` ends at 2 and 3 in `xaa` with it, at 3 only without.
+- It happens in look-behinds of variable length. Compiled code seems to take the current position for the end
+  of the text, so `$` holds there, a look-ahead sees nothing, and an atomic group stops in time.
+- How Refract handles it: such look-behinds are reported as unsupported. Found by `groups_match_pcre2`. The ChangeLog
+  of PCRE2 10.48 lists a fix for the JIT compiler and such look-behinds (#912); whether it covers this was not checked.
+
+## PCRE2: a conditional can hide where a match starts
+
+- Engine: PCRE2 10.44 (PHP 8.6.1). `(?(?=^)^a|b)` does not find `b` in `Ab`; with `(*NO_START_OPT)` it does.
+- Cause (`is_startline` in `pcre2_compile.c`): for a conditional with an assertion it looks at the assertion and
+  the "yes" part, not at the "no" part. If both start with `^`, the search only tries starts of lines.
+- How Refract handles it: reported as unsupported. Found by `groups_match_pcre2`.
+
 ## V8: the linear fallback does not cover every pattern
 
 - Engine: V8 14.6 (Node 26.13.1) with `--enable-experimental-regexp-engine-on-excessive-backtracks`.

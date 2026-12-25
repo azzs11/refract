@@ -34,6 +34,7 @@ pub struct Interp<'a> {
     limit: u64,
     js: bool,
     java: bool,
+    pcre2: bool,
     /// The input is UTF-16 units; elsewhere a unit only occurs where `split` made it.
     units: bool,
 }
@@ -57,6 +58,7 @@ pub fn is_match(re: &Regex, op: Op, input: &str, step_limit: u64) -> Result<bool
         limit: step_limit,
         js: re.flavor == Flavor::JavaScript,
         java: re.flavor == Flavor::Java,
+        pcre2: re.flavor == Flavor::Pcre2,
         units: re.domain == crate::ir::Domain::Utf16,
     };
     let groups = re.captures.len() + 1;
@@ -259,7 +261,12 @@ impl Interp<'_> {
                 } else {
                     Vec::new()
                 };
-                self.rep(&r.sub, r.min, r.max, r.greedy, &groups, 0, pos, caps, k)
+                let max = match r.sub.kind {
+                    // PCRE2 tries an assertion at most once more than it has to.
+                    NodeKind::Look(_) if self.pcre2 => r.max.or(Some(r.min + 1)),
+                    _ => r.max,
+                };
+                self.rep(&r.sub, r.min, max, r.greedy, &groups, 0, pos, caps, k)
             }
             NodeKind::Assert(a) => {
                 if self.holds(*a, pos) {
@@ -298,8 +305,8 @@ impl Interp<'_> {
                         None => (0, pos),
                     }
                 };
-                let mut found = false;
-                if hi != usize::MAX && lo <= hi {
+                let mut found = self.pcre2 && self.pcre2_behind(&l.sub, pos, caps)?;
+                if !self.pcre2 && hi != usize::MAX && lo <= hi {
                     for j in (lo..=hi).rev() {
                         if l.units && !self.within_units(l, j, pos) {
                             break;
@@ -387,6 +394,24 @@ impl Interp<'_> {
         }
     }
 
+    /// PCRE2's look-behind goes through the alternatives in order, and for each one tries the
+    /// farthest start first. That decides what the groups in it hold.
+    fn pcre2_behind(&self, sub: &Node, pos: usize, caps: &mut Caps) -> R {
+        let branches = match &sub.kind {
+            NodeKind::Alt(xs) => xs.as_slice(),
+            _ => std::slice::from_ref(sub),
+        };
+        for b in branches {
+            let farthest = b.width().1.map_or(0, |max| pos.saturating_sub(max));
+            for start in farthest..=pos {
+                if self.m(b, start, caps, &mut |p, _| Ok(p == pos))? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
     /// First match of `sub` alone, then commit.
     fn atomic(
         &self,
@@ -445,7 +470,14 @@ impl Interp<'_> {
                 caps[g] = None;
             }
             let r = self.m(sub, pos, caps, &mut |p, caps: &mut Caps| {
-                if p == pos && (count >= min || self.java) {
+                let ends = if self.pcre2 {
+                    // A bounded repetition is a row of copies; only the loop of an unbounded one
+                    // ends with an empty round. It starts at the last required round.
+                    max.is_none() && count + 1 >= min
+                } else {
+                    count >= min || self.java
+                };
+                if p == pos && ends {
                     // An empty iteration after `min` ends the loop. ECMAScript rejects it (and
                     // its captures); CPython (`MAX_UNTIL`) and the JDK (`Loop`, `Ques`) keep it
                     // and go on: `()?\1` matches "" there. The JDK's `Loop` does so before
@@ -574,6 +606,7 @@ impl Interp<'_> {
                 Some('\n') => unix || prev != Some('\r'),
                 Some(c) => !unix && java_lt(c),
             },
+            Assertion::PcreLineStart => pos == 0 || (pos != n && prev == Some('\n')),
             Assertion::JavaLineStart { unix } => {
                 pos != n
                     && match prev {
@@ -631,6 +664,7 @@ fn case_eq(case: BackrefCase, a: char, b: char) -> bool {
             a.is_ascii() && b.is_ascii() && a.eq_ignore_ascii_case(&b)
         }
         BackrefCase::Python { ascii: false } => rel(tables::python::FOLD),
+        BackrefCase::Pcre2 => rel(tables::pcre2::FOLD),
         BackrefCase::Js { unicode: false } => rel(tables::js::FOLD),
         BackrefCase::Js { unicode: true } => rel(tables::js::FOLD_U),
         BackrefCase::Java { unicode: true } => {

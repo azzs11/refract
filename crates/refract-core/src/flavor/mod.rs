@@ -7,6 +7,8 @@
 mod go;
 pub(crate) mod java;
 mod js;
+mod pcre2;
+mod pcre2_auto_possess;
 mod python;
 mod rust;
 
@@ -56,7 +58,12 @@ impl Flavor {
     pub fn is_implemented(self) -> bool {
         matches!(
             self,
-            Flavor::Rust | Flavor::Python | Flavor::JavaScript | Flavor::Go | Flavor::Java
+            Flavor::Rust
+                | Flavor::Python
+                | Flavor::JavaScript
+                | Flavor::Go
+                | Flavor::Java
+                | Flavor::Pcre2
         )
     }
 
@@ -68,6 +75,7 @@ impl Flavor {
             Flavor::JavaScript => Some(&js::PROFILE),
             Flavor::Go => Some(&go::PROFILE),
             Flavor::Java => Some(&java::PROFILE),
+            Flavor::Pcre2 => Some(&pcre2::PROFILE),
             _ => None,
         }
     }
@@ -138,6 +146,7 @@ pub fn parse(flavor: Flavor, pattern: &str) -> Result<Regex> {
         Flavor::JavaScript => js::parse(pattern),
         Flavor::Go => go::parse(pattern),
         Flavor::Java => java::parse(pattern),
+        Flavor::Pcre2 => pcre2::parse(pattern),
         other => Err(Error::unsupported(
             Span::new(0, pattern.len()),
             format!("the {other} front-end is not implemented yet (planned for phase P3)"),

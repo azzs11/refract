@@ -29,6 +29,9 @@ pub fn print(re: &Regex, target: Flavor) -> Result<String> {
             ));
         }
     }
+    if let Some(e) = renumbered(re) {
+        return Err(e);
+    }
     let p = Printer {
         t: target,
         src: re.flavor,
@@ -67,6 +70,29 @@ pub(crate) fn print_set(set: &CharSet, target: Flavor) -> String {
         begun: Default::default(),
     }
     .set(set)
+}
+
+/// The printed groups are numbered by their order in the text. In PCRE2 that is not always so:
+/// `(?|(a)|(b))` has one group, and one after `(*FAIL)` is not in the IR. It matters where a group
+/// is referred to or has a name.
+fn renumbered(re: &Regex) -> Option<Error> {
+    let mut in_text = Vec::new();
+    let mut matters = re.captures.iter().any(Option::is_some);
+    walk(&re.root, &mut |n| match &n.kind {
+        NodeKind::Group(Group {
+            capture: Some(c), ..
+        }) => in_text.push(c.index),
+        NodeKind::Backref(..) | NodeKind::Conditional(_) => matters = true,
+        _ => {}
+    });
+    let in_order = in_text.iter().copied().eq(1..=re.captures.len() as u32);
+    (matters && !in_order).then(|| {
+        Error::unsupported(
+            re.root.span,
+            "groups that share a number, or that can never match, cannot be translated together \
+             with names or references",
+        )
+    })
 }
 
 /// The first name that two capture groups have.
@@ -293,7 +319,7 @@ impl Printer {
                 format!("\\{i}(?:)")
             }
             NodeKind::Conditional(c) => {
-                if self.t != Flavor::Python {
+                if !matches!(self.t, Flavor::Python | Flavor::Pcre2) {
                     return Err(self.unsupported(n, "conditional groups"));
                 }
                 let yes = self.node(&c.yes, Ctx::Top)?;
@@ -318,7 +344,7 @@ impl Printer {
         }
         let body = body?;
         if g.atomic {
-            if !matches!(self.t, Flavor::Python | Flavor::Java) {
+            if !matches!(self.t, Flavor::Python | Flavor::Java | Flavor::Pcre2) {
                 return Err(self.unsupported(n, "atomic groups"));
             }
             return Ok(format!("(?>{body})"));
@@ -364,8 +390,11 @@ impl Printer {
         if matches!(self.t, Flavor::Go | Flavor::Rust) && r.max.unwrap_or(r.min) > 1000 {
             return Err(self.unsupported(n, "repetition counts above 1000"));
         }
+        if self.t == Flavor::Pcre2 && r.max.unwrap_or(r.min) > 65_535 {
+            return Err(self.unsupported(n, "repetition counts above 65535"));
+        }
         if r.possessive {
-            if !matches!(self.t, Flavor::Python | Flavor::Java) {
+            if !matches!(self.t, Flavor::Python | Flavor::Java | Flavor::Pcre2) {
                 return Err(self.unsupported(n, "possessive quantifiers"));
             }
             q.push('+');
@@ -409,7 +438,7 @@ impl Printer {
             TextStart => self.text_start().into(),
             TextEnd => self.text_end().into(),
             TextEndOrFinalNewline => match self.t {
-                Flavor::Python => "$".into(),
+                Flavor::Python | Flavor::Pcre2 => "$".into(),
                 _ => look_needed(format!("(?=\\n?{})", self.text_end()))?,
             },
             LineStart { terms } => match (self.t, terms) {
@@ -424,7 +453,7 @@ impl Printer {
                 }
             },
             LineEnd { terms } => match (self.t, terms) {
-                (Flavor::Python | Flavor::Go | Flavor::Rust, LineTerms::Lf)
+                (Flavor::Python | Flavor::Go | Flavor::Rust | Flavor::Pcre2, LineTerms::Lf)
                 | (Flavor::JavaScript, LineTerms::Js) => "(?m:$)".into(),
                 (Flavor::Rust, LineTerms::CrLf) => "(?mR:$)".into(),
                 _ => {
@@ -433,6 +462,14 @@ impl Printer {
                         .ok_or_else(|| self.unsupported(n, "form for this line end"))?;
                     look_needed(format!("(?={}|{cls})", self.text_end()))?
                 }
+            },
+            PcreLineStart => match self.t {
+                Flavor::Pcre2 => "(?m:^)".into(),
+                _ => look_needed(format!(
+                    "(?:{}|(?<=\\n)(?!{}))",
+                    self.text_start(),
+                    self.text_end()
+                ))?,
             },
             JavaDollar { unix } => match self.t {
                 Flavor::Java => {
@@ -480,8 +517,10 @@ impl Printer {
             (Flavor::JavaScript | Flavor::Go, WordSet::Ascii)
             | (Flavor::Python, WordSet::Python)
             | (Flavor::Java, WordSet::Java)
+            | (Flavor::Pcre2, WordSet::Pcre2)
             | (Flavor::Rust, WordSet::Rust) => Some(b.to_string()),
             (Flavor::Python, WordSet::Ascii) => Some(format!("(?a:{b})")),
+            (Flavor::Pcre2, WordSet::Ascii) => Some(format!("(?aW:{b})")),
             (Flavor::Rust, WordSet::Ascii) => Some(format!("(?-u:{b})")),
             _ => None,
         };
@@ -515,8 +554,11 @@ impl Printer {
             if self.t == Flavor::Python && hi != Some(lo) {
                 return Err(self.unsupported(n, "variable-width look-behind"));
             }
-            if self.t == Flavor::Java && hi.is_none() {
+            if matches!(self.t, Flavor::Java | Flavor::Pcre2) && hi.is_none() {
                 return Err(self.unsupported(n, "unbounded look-behind"));
+            }
+            if self.t == Flavor::Pcre2 && hi > Some(255) {
+                return Err(self.unsupported(n, "look-behind this long"));
             }
         }
         let mut body = self.node(&l.sub, Ctx::Top)?;

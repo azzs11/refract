@@ -1114,6 +1114,10 @@ impl Lowerer<'_> {
                     cat(behind(cr, true), and(self.starts_with(nl), k)),
                 ])
             }
+            Assertion::PcreLineStart => Re::Alt(vec![
+                cat(behind(self.any(), true), k.clone()),
+                cat(behind(nl, false), and(self.starts_with(self.any()), k)),
+            ]),
             Assertion::JavaLineStart { unix } => {
                 let nonempty = self.starts_with(self.any());
                 let mut alts = vec![cat(

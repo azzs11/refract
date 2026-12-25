@@ -1,0 +1,15 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9f6bdc62d4f35b1f56362e054a5acca60c5b1f87910e7203354d793f2993c3c6 # shrinks to p = "\\p{^Lu}*\\D", hay = ["\n"]
+cc 749c3240f9585c481cbabd0e4c1bc465e3f3c81fbd0e09ea2144389cb266f54a # shrinks to p = "(?<!(?|($)|(a)))", hay = ["a"]
+cc 63760328bff389b02146d583572a66c1c31261e95523061348a7c2b7c8f4d269 # shrinks to p = "(?<!(?:(?=$)|a))", hay = ["\n\n"]
+cc f9ed3b8a8c1b9a56bbe9f69c13fad915e06d8a5172eb28b954191649fa55b95a # shrinks to p = "(?<!(?(?=b)a|))", hay = ["b"]
+cc 3997ea767be3e20ce239ac4900ddf0b3177725ed1ab0fbcbcb5f535e0caab47a # shrinks to p = "(?<!(?|($)|(a)))", hay = ["a"]
+cc e20461e164b72f816b8b9ea266be0657de65b9c3180f39680c27107ca8deb421 # shrinks to p = "(?(?=(?:^){2})^$|[ab])", hay = ["Aa"]
+cc a382f9dbcd2c782aede0d61bc3610c1446fceb2b944771d7572780f1ce427867 # shrinks to p = "(?(?=^)^a|b)(?:|a)", hay = ["Ab"]
+cc 21b1783350e68e31e8f3baf2d59a0c70c883c5611eca90f6b1e0d4550a575fc0 # shrinks to p = "(?(?=^)^|[ab])a", hay = ["Aaa"]
+cc 8378713caf92486ad9ff1e5cc19ef69c061fde238b21d1e3c638d3b34f1879f7 # shrinks to p = "(?(?=a)((?<=\\2))|(\\1))", hay = [""]

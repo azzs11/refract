@@ -54,6 +54,7 @@ property-tested against membership definitions and Boolean laws.
 | `WordBoundary{word}` | word-ness of chars i−1 and i differ (`word` = that engine's `\w`; Java adds marks after letters) |
 | `NotWordBoundary{word}` | they are the same |
 | `JavaDollar{unix}` / `JavaLineEnd{unix}` / `JavaLineStart{unix}` | Java's `$`, `(?m)$`, `(?m)^` (spec/flavours/java.md) |
+| `PcreLineStart` | i = 0, or char i−1 is `\n` and i < n (PCRE2 `(?m)^`) |
 | `WordStart` / `WordEnd` | non-word→word / word→non-word |
 | `WordStartHalf` / `WordEndHalf` | left / right side is non-word or absent |
 

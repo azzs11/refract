@@ -839,7 +839,9 @@ fn describe(names: &Names, kind: &NodeKind) -> String {
             Assertion::TextEnd => "end of text",
             Assertion::TextEndOrFinalNewline => "end of text, or before a final \\n",
             Assertion::JavaDollar { .. } => "end of text, or before a final line end",
-            Assertion::LineStart { .. } | Assertion::JavaLineStart { .. } => "start of a line",
+            Assertion::LineStart { .. }
+            | Assertion::JavaLineStart { .. }
+            | Assertion::PcreLineStart => "start of a line",
             Assertion::LineEnd { .. } | Assertion::JavaLineEnd { .. } => "end of a line",
             Assertion::WordBoundary { .. } => "word boundary",
             Assertion::NotWordBoundary { .. } => "not a word boundary",
