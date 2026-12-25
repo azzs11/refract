@@ -4,10 +4,12 @@
 
 use crate::oracle::Oracles;
 use anyhow::{Result, anyhow};
+use refract_core::curve::{Measured, Point, STOP, classify, schedule};
 use refract_core::equiv::escape;
 use refract_core::ir::{Node, NodeKind};
-use refract_core::redos::{Attack, Growth, Prediction, analyse};
+use refract_core::redos::{Attack, Growth, Prediction, analyse, never_backtracks};
 use refract_core::{Budget, Flavor, Op, parse};
+use refract_oracle::Timing;
 use serde_json::json;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -46,57 +48,6 @@ impl Target {
     }
 }
 
-#[derive(Clone, Debug)]
-struct Point {
-    n: usize,
-    len: usize,
-    secs: f64,
-    timed_out: bool,
-}
-
-/// Measured class of a curve.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Measured {
-    Linear,
-    Polynomial(f64),
-    Exponential(f64),
-}
-
-impl Measured {
-    fn name(self) -> String {
-        match self {
-            Measured::Linear => "linear".into(),
-            Measured::Polynomial(k) if k.is_nan() => "super-linear (timed out)".into(),
-            Measured::Polynomial(k) => format!("polynomial ~n^{k:.1}"),
-            Measured::Exponential(b) if b.is_nan() => "exponential (timed out)".into(),
-            Measured::Exponential(b) => format!("exponential x{b:.2}/pump"),
-        }
-    }
-    fn same_class(self, g: Growth) -> bool {
-        matches!(
-            (self, g),
-            (Measured::Linear, Growth::Linear)
-                | (Measured::Polynomial(_), Growth::Polynomial(_))
-                | (Measured::Exponential(_), Growth::Exponential)
-        ) || matches!((self, g), (Measured::Exponential(_), Growth::Polynomial(d)) if d >= 5)
-    }
-    fn super_linear(self) -> bool {
-        !matches!(self, Measured::Linear)
-    }
-}
-
-const FLOOR: f64 = 2e-4; // below this, timer and call overhead dominate
-const STOP: f64 = 0.25;
-
-/// Engines whose matcher never backtracks.
-fn linear_engine(t: Target) -> Option<&'static str> {
-    match t.flavor {
-        Flavor::Go => Some("RE2-style automaton engine: linear time by design"),
-        Flavor::Rust => Some("finite-automaton engine: linear time by design"),
-        _ => None,
-    }
-}
-
 fn any(n: &Node, f: &dyn Fn(&NodeKind) -> bool) -> bool {
     if f(&n.kind) {
         return true;
@@ -124,6 +75,15 @@ fn v8_fallback_applies(pattern: &str, root: &Node) -> bool {
         })
 }
 
+/// A measured curve.
+#[derive(Default)]
+struct Curve {
+    points: Vec<Point>,
+    /// The length at which the engine ran out of stack instead of answering.
+    out_of_stack: Option<usize>,
+}
+
+#[allow(clippy::too_many_arguments)]
 fn measure(
     oracles: &mut Oracles,
     t: Target,
@@ -132,90 +92,39 @@ fn measure(
     attack: &Attack,
     additive: bool,
     timeout: Duration,
-) -> Result<Vec<Point>, String> {
-    let step = attack.step_len().max(1);
-    let ns: Vec<usize> = if additive {
-        (1..=40).map(|i| 2 * i).collect()
-    } else {
-        (4..=17).map(|k| ((1usize << k) / step).max(1)).collect()
-    };
-    let mut out = Vec::new();
-    for n in ns {
+    max_len: usize,
+) -> Result<Curve, String> {
+    let mut out = Curve::default();
+    for n in schedule(attack, additive, max_len) {
         let input = attack.build(n);
         let len = input.chars().count();
-        let got = oracles.time(t.flavor, t.v8_linear, pattern, op, &input, timeout, 3)?;
-        match got {
-            Some(d) => {
-                let secs = d.as_secs_f64();
-                out.push(Point {
-                    n,
-                    len,
-                    secs,
-                    timed_out: false,
-                });
-                if secs > STOP {
+        let mut point = |secs: f64, timed_out: bool| {
+            out.points.push(Point {
+                n,
+                len,
+                secs,
+                timed_out,
+            });
+        };
+        match oracles.time(t.flavor, t.v8_linear, pattern, op, &input, timeout, 3)? {
+            Timing::Took(d) => {
+                point(d.as_secs_f64(), false);
+                if d.as_secs_f64() > STOP {
                     break;
                 }
             }
-            None => {
-                out.push(Point {
-                    n,
-                    len,
-                    secs: timeout.as_secs_f64(),
-                    timed_out: true,
-                });
+            Timing::TimedOut => {
+                point(timeout.as_secs_f64(), true);
                 break;
             }
+            Timing::OutOfStack => {
+                out.out_of_stack = Some(len);
+                break;
+            }
+            Timing::Rejected(e) => return Err(format!("rejected the pattern: {e}")),
         }
     }
     Ok(out)
-}
-
-fn slope(xs: &[f64], ys: &[f64]) -> f64 {
-    let n = xs.len() as f64;
-    let (mx, my) = (xs.iter().sum::<f64>() / n, ys.iter().sum::<f64>() / n);
-    let (mut sxy, mut sxx) = (0.0, 0.0);
-    for (x, y) in xs.iter().zip(ys) {
-        sxy += (x - mx) * (y - my);
-        sxx += (x - mx) * (x - mx);
-    }
-    if sxx == 0.0 { 0.0 } else { sxy / sxx }
-}
-
-fn classify(points: &[Point], additive: bool) -> Measured {
-    let informative: Vec<&Point> = points.iter().filter(|p| p.secs >= FLOOR).collect();
-    let timed_out = points.last().is_some_and(|p| p.timed_out);
-    if informative.len() < 3 {
-        if timed_out {
-            // Fast, then suddenly over the timeout.
-            return if additive || points.last().is_some_and(|p| p.len <= 256) {
-                Measured::Exponential(f64::NAN)
-            } else {
-                Measured::Polynomial(f64::NAN)
-            };
-        }
-        return Measured::Linear;
-    }
-    let tail = &informative[informative.len().saturating_sub(5)..];
-    let ln = |v: f64| v.ln();
-    let ys: Vec<f64> = tail.iter().map(|p| ln(p.secs)).collect();
-    let log_n: Vec<f64> = tail.iter().map(|p| ln(p.n as f64)).collect();
-    let k = slope(&log_n, &ys);
-    if additive {
-        let lin_n: Vec<f64> = tail.iter().map(|p| p.n as f64).collect();
-        let base = slope(&lin_n, &ys).exp();
-        // Polynomial growth flattens per added pump as n grows; exponential does not.
-        if base >= 1.25 && k >= 3.0 {
-            return Measured::Exponential(base);
-        }
-    } else if k > 6.0 {
-        return Measured::Exponential(f64::NAN);
-    }
-    if k >= 1.5 {
-        Measured::Polynomial(k)
-    } else {
-        Measured::Linear
-    }
 }
 
 struct Row {
@@ -224,7 +133,7 @@ struct Row {
     expected: Option<Growth>,
     expected_why: String,
     measured: Option<Measured>,
-    points: Vec<Point>,
+    curve: Curve,
     status: String,
     analysis: Option<Prediction>,
 }
@@ -277,6 +186,7 @@ pub fn redos(
     targets: &[Target],
     op: Op,
     timeout: Duration,
+    max_len: usize,
     no_measure: bool,
     given: Option<Attack>,
     as_json: bool,
@@ -298,7 +208,7 @@ pub fn redos(
             expected: None,
             expected_why: String::new(),
             measured: None,
-            points: Vec::new(),
+            curve: Curve::default(),
             status: String::new(),
             analysis: None,
         };
@@ -319,7 +229,7 @@ pub fn redos(
                 continue;
             }
         };
-        let (expected, why) = if let Some(why) = linear_engine(t) {
+        let (expected, why) = if let Some(why) = never_backtracks(t.flavor) {
             (Growth::Linear, why.to_string())
         } else if t.v8_linear
             && pred.growth != Growth::Linear
@@ -359,19 +269,37 @@ pub fn redos(
             (Some(_), true) => row.status = "predicted (not measured)".into(),
             (Some(attack), false) => {
                 let mut additive = expected == Growth::Exponential || given.is_some();
-                let mut run = measure(&mut oracles, t, pattern, op, attack, additive, timeout);
+                let mut run = measure(
+                    &mut oracles,
+                    t,
+                    pattern,
+                    op,
+                    attack,
+                    additive,
+                    timeout,
+                    max_len,
+                );
                 // A given attack of unknown growth: small steps first, then doubling.
                 if given.is_some()
-                    && let Ok(points) = &run
-                    && !matches!(classify(points, true), Measured::Exponential(_))
+                    && let Ok(curve) = &run
+                    && !matches!(classify(&curve.points, true), Measured::Exponential(_))
                 {
                     additive = false;
-                    run = measure(&mut oracles, t, pattern, op, attack, false, timeout);
+                    run = measure(
+                        &mut oracles,
+                        t,
+                        pattern,
+                        op,
+                        attack,
+                        false,
+                        timeout,
+                        max_len,
+                    );
                 }
                 match run {
                     Err(e) => row.status = format!("predicted ({e})"),
-                    Ok(points) => {
-                        let m = classify(&points, additive);
+                    Ok(curve) => {
+                        let m = classify(&curve.points, additive);
                         row.status = if m.same_class(expected) {
                             "confirmed".into()
                         } else if m.super_linear() {
@@ -380,7 +308,7 @@ pub fn redos(
                             "not confirmed: the engine stays linear (it optimises this case)".into()
                         };
                         row.measured = Some(m);
-                        row.points = points;
+                        row.curve = curve;
                     }
                 }
             }
@@ -409,7 +337,8 @@ pub fn redos(
                     "predicted": r.expected.map(|g| g.name()),
                     "predicted_why": r.expected_why,
                     "measured": r.measured.map(|m| m.name()),
-                    "points": r.points.iter().map(|p| json!({
+                    "out_of_stack_at": r.curve.out_of_stack,
+                    "points": r.curve.points.iter().map(|p| json!({
                         "n": p.n, "length": p.len, "seconds": p.secs, "timed_out": p.timed_out,
                     })).collect::<Vec<_>>(),
                     "status": r.status,
@@ -474,8 +403,9 @@ pub fn redos(
             if !no_measure {
                 println!("{:<10} {}", "", r.engine);
             }
-            if !r.points.is_empty() {
+            if !r.curve.points.is_empty() {
                 let pts: Vec<String> = r
+                    .curve
                     .points
                     .iter()
                     .map(|p| {
@@ -488,6 +418,12 @@ pub fn redos(
                     })
                     .collect();
                 println!("{:<10} {}", "", pts.join("  "));
+            }
+            if let Some(len) = r.curve.out_of_stack {
+                println!(
+                    "{:<10} out of stack at {len} characters: no answer, an error instead",
+                    ""
+                );
             }
         }
         println!();

@@ -93,7 +93,7 @@ impl Oracles {
         }
     }
 
-    /// Times one match (min of `reps` runs). `Ok(None)` = timed out.
+    /// Times one match (min of `reps` runs).
     #[allow(clippy::too_many_arguments)]
     pub fn time(
         &mut self,
@@ -104,7 +104,7 @@ impl Oracles {
         input: &str,
         timeout: Duration,
         reps: usize,
-    ) -> Result<Option<Duration>, String> {
+    ) -> Result<Timing, String> {
         let full = op == Op::FullMatch;
         if flavor == Flavor::Rust {
             let src = if full {
@@ -119,7 +119,7 @@ impl Oracles {
                 std::hint::black_box(r.is_match(input));
                 best = best.min(t0.elapsed());
             }
-            return Ok(Some(best));
+            return Ok(Timing::Took(best));
         }
         let k = kind(flavor).ok_or_else(|| format!("no oracle for {flavor}"))?;
         let (src, flags) = if flavor == Flavor::JavaScript {
@@ -127,19 +127,19 @@ impl Oracles {
         } else {
             (pattern, "")
         };
-        let mut best: Option<Duration> = None;
+        let mut best = Duration::MAX;
         for _ in 0..reps.max(1) {
             let engine = self.engine_with(k, v8_linear)?;
             match engine
                 .time(src, flags, full, input, timeout)
                 .map_err(|e| e.to_string())?
             {
-                Timing::Took(t) => best = Some(best.map_or(t, |b| b.min(t))),
-                Timing::TimedOut => return Ok(None),
+                Timing::Took(t) => best = best.min(t),
+                stopped @ (Timing::TimedOut | Timing::OutOfStack) => return Ok(stopped),
                 Timing::Rejected(e) => return Err(format!("rejected the pattern: {e}")),
             }
         }
-        Ok(best)
+        Ok(Timing::Took(best))
     }
 
     /// Runs `pattern` on `input` under `op`. `Err` when the engine is unavailable or rejects

@@ -45,13 +45,14 @@ public class Runner {
             List<?> inputs = (List<?>) req.get("inputs");
             for (int i = 0; inputs != null && i < inputs.size(); i++) {
                 Matcher m = p.matcher((String) inputs.get(i));
+                tb.append(i == 0 ? "" : ",");
                 long t0 = System.nanoTime();
                 try {
                     if (full) m.matches(); else m.find();
+                    tb.append(System.nanoTime() - t0);
                 } catch (StackOverflowError e) {
-                    // Deep backtracking can overflow the stack: report as very slow.
+                    tb.append("null"); // no answer, so no time
                 }
-                tb.append(i == 0 ? "" : ",").append(System.nanoTime() - t0);
             }
             return tb.append("]}").toString();
         }

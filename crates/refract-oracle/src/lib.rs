@@ -111,6 +111,8 @@ pub enum Timing {
     Took(Duration),
     /// The runner did not answer in time; it was killed and must be respawned.
     TimedOut,
+    /// The engine ran out of stack and gave no answer (`StackOverflowError` in Java).
+    OutOfStack,
     /// The engine rejected the pattern.
     Rejected(String),
 }
@@ -364,6 +366,9 @@ impl Engine {
                     .unwrap_or("unknown error")
                     .to_string(),
             ));
+        }
+        if resp["times"][0].is_null() && resp["times"].is_array() {
+            return Ok(Timing::OutOfStack);
         }
         let ns = resp["times"][0]
             .as_u64()

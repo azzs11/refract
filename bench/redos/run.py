@@ -19,6 +19,7 @@ import pathlib
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -61,36 +62,41 @@ def by_engine(report: dict) -> dict[str, dict]:
     return {e["engine"]: e for e in report["engines"]}
 
 
+def judge(item: dict) -> dict:
+    """One pattern: what every tool says, and what their attacks do to every engine."""
+    p = item["pattern"]
+    own = by_engine(refract(p))
+    rc = recheck(p)
+    rx = regexploit(p)
+    measured: dict[str, dict[str, bool | None]] = {e: {} for e in ENGINES}
+    for e in ENGINES:
+        measured[e]["refract"] = super_linear(own[e].get("measured"))
+    for tool, res in (("recheck", rc), ("regexploit", rx)):
+        if res.get("attack"):
+            m = by_engine(refract(p, res["attack"]))
+            for e in ENGINES:
+                measured[e][tool] = super_linear(m[e].get("measured"))
+    row = {
+        **item,
+        "refract": {e: {"predicted": own[e].get("predicted"), "measured": own[e].get("measured"),
+                        "status": own[e].get("status"), "engine": own[e].get("engine_version")}
+                    for e in ENGINES},
+        "recheck": rc,
+        "regexploit": rx,
+        "attacks_measured": measured,
+        "truth": {e: any(v for v in measured[e].values() if v) for e in ENGINES},
+    }
+    print(f"[{item['id']:>2}] {p[:40]:<40} truth=" +
+          " ".join(f"{e}:{'SL' if row['truth'][e] else 'lin'}" for e in ENGINES), file=sys.stderr, flush=True)
+    return row
+
+
 def main() -> int:
     corpus = json.loads((HERE / "corpus.json").read_text())
-    rows = []
     t0 = time.time()
-    for item in corpus["patterns"]:
-        p = item["pattern"]
-        own = by_engine(refract(p))
-        rc = recheck(p)
-        rx = regexploit(p)
-        measured: dict[str, dict[str, bool | None]] = {e: {} for e in ENGINES}
-        for e in ENGINES:
-            measured[e]["refract"] = super_linear(own[e].get("measured"))
-        for tool, res in (("recheck", rc), ("regexploit", rx)):
-            if res.get("attack"):
-                m = by_engine(refract(p, res["attack"]))
-                for e in ENGINES:
-                    measured[e][tool] = super_linear(m[e].get("measured"))
-        row = {
-            **item,
-            "refract": {e: {"predicted": own[e].get("predicted"), "measured": own[e].get("measured"),
-                            "status": own[e].get("status"), "engine": own[e].get("engine_version")}
-                        for e in ENGINES},
-            "recheck": rc,
-            "regexploit": rx,
-            "attacks_measured": measured,
-            "truth": {e: any(v for v in measured[e].values() if v) for e in ENGINES},
-        }
-        rows.append(row)
-        print(f"[{item['id']:>2}] {p[:40]:<40} truth=" +
-              " ".join(f"{e}:{'SL' if row['truth'][e] else 'lin'}" for e in ENGINES), file=sys.stderr)
+    # Three at a time leave the other cores free, so they do not slow each other down.
+    with ThreadPoolExecutor(3) as pool:
+        rows = list(pool.map(judge, corpus["patterns"]))
 
     def predicted(row: dict, tool: str, engine: str) -> bool | None:
         if tool == "refract":

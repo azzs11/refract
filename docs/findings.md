@@ -90,6 +90,18 @@ behaviour rather than Refract bugs (plan §9, Gauntlet triage). Each entry has a
 - So the classic `(a+)+` is quadratic, not exponential, on the JDK: a loop costs n × (its body's
   work from one start). Refract models exactly this (ADR-0012).
 
+## JDK: a loop over alternatives runs out of stack on long input
+
+- Engine: JDK 25.0.5.1. `Pattern` matches such loops by recursion, one level or more per round, and
+  throws `StackOverflowError` when the thread's stack is used up. Time is not the problem: it is
+  linear up to there.
+- Found by searching `a…a!` for the shortest text that fails. With the default stack: `^(a|b)*c` from
+  3,886 `a`, `^(\d|\w)*$` from 3,885, `^(?:[^,]|,,)*$` from 4,096. With `-Xss16m`, as the oracle runs:
+  32,768, 74,454 and 37,226. The exact length varies with what the JIT has compiled. Loops over one
+  character, `^a*$` and `^(a)*$`, do not fail on a million.
+- How Refract handles it: the runner reports it instead of a time (until v0.6 it reported the time to
+  the error), and curves say at which length it happened.
+
 ## CPython: alternatives of one character each are compiled into one class
 
 - Engine: CPython 3.15.2. Source: `_parse_sub` in `Lib/re/_parser.py`: if every alternative is one

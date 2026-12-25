@@ -13,6 +13,7 @@ pub mod alphabet;
 pub mod automata;
 pub mod budget;
 pub mod charset;
+pub mod curve;
 pub mod deriv;
 pub mod dfa;
 pub mod equiv;

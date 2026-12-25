@@ -118,6 +118,9 @@ enum Command {
         /// Per-measurement timeout in seconds.
         #[arg(long, default_value_t = 3.0)]
         timeout: f64,
+        /// The longest input that is timed, in characters.
+        #[arg(long, default_value_t = 1 << 17)]
+        max_length: usize,
         /// Static prediction only.
         #[arg(long)]
         no_measure: bool,
@@ -251,6 +254,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             engines,
             op,
             timeout,
+            max_length,
             no_measure,
             attack,
             json,
@@ -261,6 +265,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             &engines,
             op,
             std::time::Duration::from_secs_f64(timeout.max(0.05)),
+            max_length,
             no_measure,
             attack,
             json,

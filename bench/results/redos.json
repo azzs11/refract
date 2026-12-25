@@ -12,8 +12,8 @@
    "recheck": "4.5.0 (npm)",
    "regexploit": "1.0.0 (PyPI, Python 3.12)"
   },
-  "refract": "refract 0.1.0",
-  "seconds": 701
+  "refract": "refract 0.6.0",
+  "seconds": 254
  },
  "score": {
   "refract/python": {
@@ -106,19 +106,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.92/pump",
+     "measured": "exponential x4.00/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.08/pump",
+     "measured": "exponential x4.04/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -182,13 +182,13 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.98/pump",
+     "measured": "exponential x3.89/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x3.81/pump",
+     "measured": "exponential x3.82/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
@@ -247,13 +247,13 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.91/pump",
+     "measured": "exponential x3.93/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.23/pump",
+     "measured": "exponential x4.24/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
@@ -288,7 +288,7 @@
    "attacks_measured": {
     "python": {
      "refract": true,
-     "recheck": false
+     "recheck": true
     },
     "js": {
      "refract": true,
@@ -312,19 +312,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x1.95/pump",
+     "measured": "exponential x2.00/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x2.01/pump",
+     "measured": "exponential x1.98/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -388,19 +388,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x5.68/pump",
+     "measured": "exponential x5.61/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x7.99/pump",
+     "measured": "exponential x7.67/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^3)",
-     "measured": "polynomial ~n^2.5",
+     "measured": "polynomial ~n^3.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -464,19 +464,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.70/pump",
+     "measured": "exponential x3.99/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x3.94/pump",
+     "measured": "exponential x4.17/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.8",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -540,19 +540,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.94/pump",
+     "measured": "exponential x4.00/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.01/pump",
+     "measured": "exponential x4.03/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -616,19 +616,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.96/pump",
+     "measured": "exponential x4.00/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x3.73/pump",
+     "measured": "exponential x3.67/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -692,13 +692,13 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.94/pump",
+     "measured": "exponential x4.01/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x3.84/pump",
+     "measured": "exponential x3.80/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
@@ -757,19 +757,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x6.12/pump",
+     "measured": "exponential x5.98/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x8.94/pump",
+     "measured": "exponential x8.95/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "exponential",
-     "measured": "exponential x3.20/pump",
+     "measured": "exponential x3.70/pump",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -833,19 +833,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.91/pump",
+     "measured": "exponential x4.02/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x3.65/pump",
+     "measured": "exponential x3.95/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "exponential",
-     "measured": "exponential x3.47/pump",
+     "measured": "exponential x3.60/pump",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -921,7 +921,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^3)",
-     "measured": "polynomial ~n^2.6",
+     "measured": "polynomial ~n^3.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -976,7 +976,7 @@
    "refract": {
     "python": {
      "predicted": "polynomial O(n^4)",
-     "measured": "polynomial ~n^3.7",
+     "measured": "polynomial ~n^3.8",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
@@ -988,7 +988,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^4)",
-     "measured": "polynomial ~n^3.4",
+     "measured": "polynomial ~n^3.9",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1062,13 +1062,13 @@
     },
     "js": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^2.0",
+     "measured": "polynomial ~n^1.9",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1133,7 +1133,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1239,13 +1239,13 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x1.97/pump",
+     "measured": "exponential x2.04/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x1.98/pump",
+     "measured": "exponential x2.01/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
@@ -1304,7 +1304,7 @@
    "refract": {
     "python": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
@@ -1369,19 +1369,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x4.00/pump",
+     "measured": "exponential x4.08/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x3.83/pump",
+     "measured": "exponential x3.66/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1445,19 +1445,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.96/pump",
+     "measured": "exponential x3.91/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.03/pump",
+     "measured": "exponential x3.99/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.8",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1521,19 +1521,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.81/pump",
+     "measured": "exponential x3.74/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.04/pump",
+     "measured": "exponential x4.11/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1603,13 +1603,13 @@
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.06/pump",
+     "measured": "exponential x3.88/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1673,19 +1673,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x4.16/pump",
+     "measured": "exponential x4.24/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.24/pump",
+     "measured": "exponential x4.27/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1761,7 +1761,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^3)",
-     "measured": "polynomial ~n^2.6",
+     "measured": "polynomial ~n^2.7",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1816,19 +1816,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.80/pump",
+     "measured": "exponential x3.69/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.01/pump",
+     "measured": "exponential x4.09/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.8",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -1892,19 +1892,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.98/pump",
+     "measured": "exponential x3.99/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x3.60/pump",
+     "measured": "exponential x3.93/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -2051,19 +2051,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x1.94/pump",
+     "measured": "exponential x2.00/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x2.00/pump",
+     "measured": "exponential x2.02/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^3)",
-     "measured": "polynomial ~n^2.6",
+     "measured": "polynomial ~n^3.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -2116,13 +2116,13 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x1.97/pump",
+     "measured": "exponential x2.00/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x2.01/pump",
+     "measured": "exponential x1.96/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
@@ -2193,7 +2193,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.8",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -2258,7 +2258,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -2364,13 +2364,13 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "linear",
-     "status": "not confirmed: the engine stays linear (it optimises this case)",
+     "measured": "exponential x6.46/pump",
+     "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x6.53/pump",
+     "measured": "exponential x6.25/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
@@ -2404,7 +2404,7 @@
    },
    "attacks_measured": {
     "python": {
-     "refract": false,
+     "refract": true,
      "recheck": true
     },
     "js": {
@@ -2429,7 +2429,7 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x1.98/pump",
+     "measured": "exponential x2.00/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
@@ -2441,7 +2441,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -2517,7 +2517,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.8",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -2570,19 +2570,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.94/pump",
+     "measured": "exponential x3.87/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.05/pump",
+     "measured": "exponential x3.76/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.8",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -2646,7 +2646,7 @@
    "refract": {
     "python": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
@@ -2829,7 +2829,7 @@
    "refract": {
     "python": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
@@ -2841,7 +2841,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.8",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -2947,19 +2947,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.64/pump",
+     "measured": "exponential x3.87/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x4.04/pump",
+     "measured": "exponential x3.95/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^2.5",
+     "measured": "polynomial ~n^2.7",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -3023,19 +3023,19 @@
    "refract": {
     "python": {
      "predicted": "exponential",
-     "measured": "exponential x3.79/pump",
+     "measured": "exponential x3.60/pump",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
     "js": {
      "predicted": "exponential",
-     "measured": "exponential x3.97/pump",
+     "measured": "exponential x3.87/pump",
      "status": "confirmed",
      "engine": "node 14.6.202.34-node.40"
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -3152,7 +3152,7 @@
    "refract": {
     "python": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
@@ -3164,7 +3164,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
@@ -4012,7 +4012,7 @@
    "refract": {
     "python": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "python 3.15.2"
     },
@@ -4024,7 +4024,7 @@
     },
     "java": {
      "predicted": "polynomial O(n^2)",
-     "measured": "polynomial ~n^1.9",
+     "measured": "polynomial ~n^2.0",
      "status": "confirmed",
      "engine": "java 25.0.5.1"
     }
