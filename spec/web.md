@@ -21,6 +21,13 @@ WebAssembly calls: `lens_tree`, `lens_automaton`, `lens_product`.
 The table on `/engines` is asked of the engines with [constructs.json](constructs.json); the notes
 below it are the "Semantics profile" tables of [flavours/](flavours).
 
+## Since v0.8
+
+`/stress` replaces screen 3 below: [ADR-0020](../docs/adr/0020-stress-and-rewrites.md) and
+[redos.md](redos.md). It shares the Bench's link, which also holds the two axes. WebAssembly calls: `redos`,
+`make_safe`, `curve_plan`, `curve_class`. The examples have curves recorded on the pinned engines
+(`web/scripts/record-curves.mjs`); CI times them again and compares their class.
+
 ## Goals
 
 - A first-time user finds a portability bug in under 60 s (plan §10): paste a regex, pick where it
