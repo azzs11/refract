@@ -39,6 +39,9 @@ All notable changes to this project are documented here. The format follows
   characters.
 - Java: a loop round that reads nothing ends the loop before its minimum, so `a(?:\B|b){2}` does not
   match `ab`. Such loops are reported as not analysed.
+- `refract translate` printed patterns that the target rejects, and said so ("PRINTER BUG"), for a
+  group name that the target does not allow (`(?P<year_no>…)` to Java), two groups with one name, and
+  a Java reference to a later group to Python. It now names what the target lacks.
 - The note on *Proved, one construction* no longer says that `^` is the reason.
 
 ### Added — web app UI4 (the Lens)

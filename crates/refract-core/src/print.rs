@@ -36,12 +36,30 @@ pub fn print(re: &Regex, target: Flavor) -> Result<String> {
         named: named_classes(target),
         refs_always_set: refs_set(&re.root, &Default::default()).0,
         open: Default::default(),
+        begun: Default::default(),
     };
     let body = p.node(&re.root, Ctx::Top)?;
-    Ok(match target {
+    let text = match target {
         Flavor::JavaScript => format!("/{body}/u"),
         _ => body,
-    })
+    };
+    // Go lets groups share a name; JavaScript only in different alternatives; the others never.
+    if let Some(name) = shared_name(re)
+        && crate::flavor::parse(target, &text).is_err()
+    {
+        return Err(Error::unsupported(
+            re.root.span,
+            format!("{target} has no two groups called `{name}` in such a pattern"),
+        ));
+    }
+    Ok(text)
+}
+
+/// The first name that two capture groups have.
+fn shared_name(re: &Regex) -> Option<&str> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut names = re.captures.iter().flatten().map(String::as_str);
+    names.find(|name| !seen.insert(*name))
 }
 
 /// Matches nothing, but a literal character outside the BMP in the pattern text makes the JDK step
@@ -102,6 +120,8 @@ struct Printer {
     refs_always_set: bool,
     /// Capture groups being printed (a reference to one is a reference from inside itself).
     open: std::cell::RefCell<Vec<u32>>,
+    /// Capture groups that have opened so far, in the order of the text.
+    begun: std::cell::RefCell<std::collections::BTreeSet<u32>>,
 }
 
 /// (no back-reference can meet an unset group, groups surely set after `n`).
@@ -247,6 +267,9 @@ impl Printer {
                     // Only reachable outside JS (where it is a syntax error): it never matches.
                     return Ok("(?!)".into());
                 }
+                if self.t == Flavor::Python && !self.begun.borrow().contains(i) {
+                    return Err(self.unsupported(n, "references to a group that opens later"));
+                }
                 if *case != crate::ir::BackrefCase::Exact {
                     return Err(
                         self.unsupported(n, "form for this case-insensitive back-reference")
@@ -273,6 +296,7 @@ impl Printer {
     fn group(&self, n: &Node, g: &Group) -> Result<String> {
         if let Some(c) = &g.capture {
             self.open.borrow_mut().push(c.index);
+            self.begun.borrow_mut().insert(c.index);
         }
         let body = self.node(&g.sub, Ctx::Top);
         if g.capture.is_some() {
@@ -289,10 +313,21 @@ impl Printer {
             None => format!("(?:{body})"),
             Some(c) => match &c.name {
                 None => format!("({body})"),
-                Some(name) => match self.t {
-                    Flavor::Python | Flavor::Go | Flavor::Rust => format!("(?P<{name}>{body})"),
-                    _ => format!("(?<{name}>{body})"),
-                },
+                Some(name) => {
+                    let open = match self.t {
+                        Flavor::Python | Flavor::Go | Flavor::Rust => format!("(?P<{name}>"),
+                        _ => format!("(?<{name}>"),
+                    };
+                    // Which names there are differs: the JDK has no `_`, Go lets `1a` pass.
+                    let alone = match self.t {
+                        Flavor::JavaScript => format!("/{open})/u"),
+                        _ => format!("{open})"),
+                    };
+                    if crate::flavor::parse(self.t, &alone).is_err() {
+                        return Err(self.unsupported(n, &format!("group name `{name}`")));
+                    }
+                    format!("{open}{body})")
+                }
             },
         })
     }

@@ -174,4 +174,60 @@ mod tests {
                 .all(|c| matches!(c.verdict, Verdict::NoDifferenceUpTo { .. }))
         );
     }
+
+    #[test]
+    fn python_has_no_references_to_later_groups() {
+        // The JDK allows `\1` before group 1; CPython rejects it as an invalid group reference.
+        for pattern in [r"\1()", r"(?:\1b|(a))+", r"(a)\2(b)"] {
+            let o = go(Flavor::Java, pattern, Flavor::Python);
+            let Outcome::Unsupported { construct, .. } = o else {
+                panic!("{pattern}: {o:?}")
+            };
+            assert!(construct.contains("opens later"), "{construct}");
+        }
+        // A group that does not exist never matches, and has a form in Python.
+        assert!(matches!(
+            go(Flavor::Java, r"\2(a)", Flavor::Python),
+            Outcome::Printed { .. }
+        ));
+    }
+
+    #[test]
+    fn group_names_the_target_lacks_are_named() {
+        for (from, pattern, to, what) in [
+            (
+                Flavor::Python,
+                r"(?P<year_no>\d)",
+                Flavor::Java,
+                "group name `year_no`",
+            ),
+            (Flavor::Go, "(?P<1a>x)", Flavor::Python, "group name `1a`"),
+            (
+                Flavor::Go,
+                "(?P<1a>x)",
+                Flavor::JavaScript,
+                "group name `1a`",
+            ),
+            (
+                Flavor::Go,
+                "(?P<n>a)|(?P<n>b)",
+                Flavor::Rust,
+                "two groups called `n`",
+            ),
+            (
+                Flavor::Go,
+                "(?P<n>a)(?P<n>b)",
+                Flavor::JavaScript,
+                "two groups called `n`",
+            ),
+        ] {
+            let o = go(from, pattern, to);
+            let Outcome::Unsupported { construct, .. } = o else {
+                panic!("{pattern}: {o:?}")
+            };
+            assert!(construct.contains(what), "{construct}");
+        }
+        // JavaScript has one name twice if only one of the groups can take part.
+        assert!(go(Flavor::Go, "(?P<n>a)|(?P<n>b)", Flavor::JavaScript).verified());
+    }
 }
