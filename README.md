@@ -8,7 +8,7 @@ two patterns (or one pattern in two engines) disagree. Every "different" verdict
 the real engine before it is called confirmed.
 
 > **Status: v0.6.0.** Six flavours are implemented — **JavaScript (V8),
-> Python `re`, Go `regexp`, Java `java.util.regex`, PCRE2** (PHP; not in the web app yet) and Rust
+> Python `re`, Go `regexp`, Java `java.util.regex`, PCRE2** (PHP) and Rust
 > `regex` — including
 > **look-around and assertions anywhere in the pattern**, a **ReDoS lab** that predicts
 > worst-case matching time per engine and measures it, **verified translation** between
@@ -133,20 +133,20 @@ real engines: **0 contradictions** with the model. The method and its limits are
 - **Web** (`web/`, the "optics bench"; SvelteKit, light theme with per-engine patterns,
   five evidence levels). The Bench
   analyses any regex as you type. JavaScript runs on the browser's own engine, Python on CPython and
-  Rust on the real `regex` crate, both compiled to WebAssembly. Go and Java answer from recordings
-  that CI replays, or are predicted by their models and marked *Not confirmed*. Each engine is compared with the baseline
-  over all strings (median 12 ms in WebAssembly; Lighthouse 96/100/100/100:
+  Rust on the real `regex` crate, both compiled to WebAssembly. Go, Java and PCRE2 answer from
+  recordings that CI replays, or are predicted by their models and marked *Not confirmed*. Each engine is compared with the baseline
+  over all strings (median 17 ms in WebAssembly; Lighthouse 95/100/100/100:
   [bench/results/web.md](bench/results/web.md)). The Lens draws the parse tree, the NFA, the DFA or the product
   of two engines and walks a string through it. The Stress page shows how the time of a match grows with the text
   on each engine, the string that makes it slow, and a rewrite if one is proved. A guided tour runs on the Bench itself, and the Engines page
   shows which constructs each pinned engine has, rejects, or reads differently, as the engines answered. `cd web && npm ci && npm run wasm && npm run dev`;
   `npm run storybook` shows every component in every state. Ctrl or Command plus K has all commands, `?` the keys.
 
-  ![The Bench: Python and Java match ^\d+$ on "123" and a newline, JavaScript and Go do not. The witness drawer shows what each engine answered.](docs/images/bench.png)
+  ![The Bench: Python, Java and PCRE2 match ^\d+$ on "123" and a newline, JavaScript, Go and Rust do not. The witness drawer shows what each engine answered.](docs/images/bench.png)
 
   ![The Lens: the product automaton of JavaScript and Python, with the path to a string on which they differ.](docs/images/lens.png)
 
-  ![The Stress page: time against the length of the text for ^(\w+\s?)*$. JavaScript and Python are exponential, Java is polynomial and Go is linear.](docs/images/stress.png)
+  ![The Stress page: time against the length of the text for ^(\w+\s?)*$. JavaScript, Python and PCRE2 are exponential, Java is polynomial, Go and Rust are linear.](docs/images/stress.png)
 
 - **`refract check src/`** finds regex literals in Python, JS/TS, Go, Java and Rust files and
   reports patterns the engine rejects, predicted ReDoS, and (`--targets js,go`) meaning changes,

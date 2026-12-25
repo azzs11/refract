@@ -8,8 +8,10 @@ All notable changes to this project are documented here. The format follows
 ### Added — PCRE2
 - PCRE2 (10.44, as PHP's `preg_match` runs it with the modifier `u`) is the sixth flavour of the command line, the
   library and the MCP server: `refract`, `equiv`, `translate` in both directions, `tests` and `redos`. Every
-  result is replayed on the pinned engine ([ADR-0022](docs/adr/0022-pcre2-through-php.md)). The web app
-  follows.
+  result is replayed on the pinned engine ([ADR-0022](docs/adr/0022-pcre2-through-php.md)).
+- PCRE2 is on every page of the web app. The examples answer from recordings that CI replays, any other regex
+  from the model, marked *Not confirmed* ([ADR-0023](docs/adr/0023-pcre2-on-the-bench.md)). "Copy as test
+  case" writes a PHPUnit test.
 - `refract redos --engines pcre2-nojit` times PCRE2 without its JIT compiler.
 - Three defects that PCRE2 10.44 has are modelled or reported ([docs/findings.md](docs/findings.md)).
 
@@ -20,6 +22,12 @@ All notable changes to this project are documented here. The format follows
 ### Fixed — translation
 - A Java look-behind that steps back by UTF-16 units, such as `(?<=\p{L})`, was printed for other engines and
   reported as different. It is now named as the construct they lack.
+
+### Fixed — web app
+- "Copy as test case" for Rust broke when a regex with the `x` flag ended in a comment.
+- The lower rays of the prism started inside the glass.
+- The Bench, the Stress page and the tour loaded all recorded answers before they could be used. The answers
+  now come after the page.
 
 ### Added — Rust in the web app
 - Rust is on the Bench, the Lens, the Stress page and the Engines page. The real `regex` crate runs in
