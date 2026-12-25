@@ -18,6 +18,13 @@ All notable changes to this project are documented here. The format follows
 - Java: a look-behind that ends in an unbounded loop over one character, such as `(?<=xa*)`, was
   predicted never to match. The JDK's length overflows there and wraps back to no limit
   ([docs/findings.md](docs/findings.md)).
+- Java: look-behinds step back by UTF-16 units unless the pattern text has a character outside the BMP,
+  and a search can start inside a surrogate pair where `.` matches. Both are modelled now.
+- Translations into Java with a look-behind, `\b` or `\B` could be called proven although the JDK
+  disagrees on characters outside the BMP. They now carry `𐀀{0}`, which makes the JDK step over whole
+  characters.
+- Java: a loop round that reads nothing ends the loop before its minimum, so `a(?:\B|b){2}` does not
+  match `ab`. Such loops are reported as not analysed.
 - The note on *Proved, one construction* no longer says that `^` is the reason.
 
 ### Added — web app UI4 (the Lens)

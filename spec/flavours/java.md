@@ -60,12 +60,23 @@ The body needs a maximum length: a loop over a group (`(?<=(?:ab)*)`) is an erro
 loop over one character is accepted, and its length overflows an `int`: `(?<=xa*)` then has no limit,
 while `(?<=xa*b*)` never matches (docs/findings.md).
 
-Known gap: unless the pattern has a supplementary character, the JDK counts the length in UTF-16
-units, and Refract counts characters. The two can differ when the look-behind has to pass a character
-outside the BMP: `(?<=..)` finds nothing in `😀😀`.
+Unless the pattern text has a supplementary character after the look-behind opens, the JDK steps back
+by UTF-16 units. A start inside a surrogate pair reads the pair's second half as a character: `.`,
+`[^a]` and `\P{L}` match it, `\p{So}` and `\p{L}` do not. So `(?<=..)x` finds nothing in `😀x`, and
+`(?<!\p{L})x` finds `x` in `𐀀x`. A translation into Java adds `𐀀{0}` where this matters: it matches
+nothing and makes the JDK step over whole characters.
+
+## Loops
+
+A round that reads nothing ends the loop, even if more rounds are due: `a(?:\B|b){2}` does not match
+`ab`, which it does in Python and JavaScript. Automata do not model this; where it can matter (two or
+more rounds that may be empty on a condition) the pattern is reported as unsupported, and only the
+interpreter follows the rule.
 
 ## Not analysed yet (reported as unsupported)
 
+Look-behinds in UTF-16 units over a class of surrogates (`\p{Cs}`), or over characters outside the BMP
+with more than 64 lengths.
 `\X`, `\b{g}`, `\N{..}`, `(?c)` canonical equivalence and `(?U)` Unicode character classes.
 Back-references and atomic/possessive bodies that are not prefix-free are handled by the bounded
 check (ADR-0011).
