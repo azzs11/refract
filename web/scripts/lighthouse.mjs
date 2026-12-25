@@ -2,11 +2,11 @@
 // `npm run build`: node scripts/lighthouse.mjs [--runs 3] [--write]
 // The median run counts. --write records it in bench/results/lighthouse.json.
 import { chromium } from "@playwright/test";
-import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { fileURLToPath } from "node:url";
 import lighthouse from "lighthouse";
+import { withPreview } from "./preview.mjs";
 
 const BUDGET = { performance: 95, accessibility: 95 };
 const PAGES = { bench: "", lens: "lens", learn: "learn/", tour: "learn/dollar/", engines: "engines", about: "about" };
@@ -16,16 +16,11 @@ const DEBUG_PORT = 9333;
 
 const at = process.argv.indexOf("--runs");
 const runs = at > 0 ? Number(process.argv[at + 1]) : 3;
-const web = fileURLToPath(new URL("..", import.meta.url));
-const url = `http://localhost:${PORT}/`;
-
-const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { cwd: web, stdio: "ignore", detached: true });
-const browser = await chromium.launch({ channel: process.env.PW_CHANNEL ?? "chrome", args: [`--remote-debugging-port=${DEBUG_PORT}`] });
 const pages = {};
 let failed = false;
 let version = "";
-try {
-  for (let i = 0; i < 50 && !(await fetch(url).catch(() => null))?.ok; i++) await new Promise((r) => setTimeout(r, 200));
+
+async function measure(url) {
   for (const [name, path] of Object.entries(PAGES)) {
     const results = [];
     for (let i = 0; i < runs; i++) {
@@ -42,10 +37,16 @@ try {
     failed ||= low.length > 0;
     console.log(`${low.length > 0 ? "LOW " : "ok  "}${name.padEnd(8)} ${Object.values(scores).join("/")}  ${Object.values(metrics).join("  ")}`);
   }
-} finally {
-  await browser.close();
-  process.kill(-server.pid);
 }
+
+await withPreview(PORT, async (url) => {
+  const browser = await chromium.launch({ channel: process.env.PW_CHANNEL ?? "chrome", args: [`--remote-debugging-port=${DEBUG_PORT}`] });
+  try {
+    await measure(url);
+  } finally {
+    await browser.close();
+  }
+});
 if (process.argv.includes("--write")) {
   const out = { tool: `lighthouse ${version}`, url: "vite preview of web/dist (npm run build)", form_factor: "mobile", machine: cpus()[0].model, runs, pages };
   writeFileSync(fileURLToPath(new URL("../../bench/results/lighthouse.json", import.meta.url)), `${JSON.stringify(out, null, 1)}\n`);
