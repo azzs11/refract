@@ -113,6 +113,15 @@ behaviour rather than Refract bugs (plan §9, Gauntlet triage). Each entry has a
 - How Refract handles it: the ReDoS analysis merges the same alternatives. Found by recording the
   curves of the web app, which refuses a curve of another class than predicted.
 
+## CPython: a search misreads a class at the start of a scoped group
+
+- Engine: CPython 3.15.2. `re.search(r"(?a:\W)", "λ")` → `None`, though `re.match` with the same arguments
+  matches. The same for `(?a:\D)` on `٣`, `(?a:[^\w])` on `λ`, and `(?a)(?u:\w)` on `λ`. `(?a)\W` is right.
+- Cause (`Lib/re/_compiler.py`, 3.15): if a pattern starts with a class, a search first skips to a character of
+  it. `_get_charset_prefix` finds that class inside groups, but `_compile_info` compiles it with the flags of the
+  whole pattern.
+- How Refract handles it: such patterns are reported as unsupported. Found by `prediction_matches_cpython`.
+
 ## V8: the linear fallback does not cover every pattern
 
 - Engine: V8 14.6 (Node 26.13.1) with `--enable-experimental-regexp-engine-on-excessive-backtracks`.

@@ -82,6 +82,8 @@ struct Parser<'a> {
     /// Numeric conditional references, validated once all groups are known.
     cond_refs: Vec<(u32, Span)>,
     global_u: bool,
+    /// Where `\d`, `\w`, `\s` and their opposites were read, and whether as ASCII.
+    categories: Vec<(usize, bool)>,
     depth: u32,
     /// The first construct we cannot analyse. Parsing continues so that a later syntax error
     /// still wins (the engine would reject the pattern); reported at the end otherwise.
@@ -98,6 +100,7 @@ pub fn parse(pattern: &str) -> Result<Regex> {
         captures: Vec::new(),
         cond_refs: Vec::new(),
         global_u: false,
+        categories: Vec::new(),
         depth: 0,
         deferred: None,
     };
@@ -118,6 +121,7 @@ pub fn parse(pattern: &str) -> Result<Regex> {
         ));
     }
     check_lookbehind_widths(&root)?;
+    p.check_search_filter(&root);
     if let Some(e) = p.deferred {
         return Err(e);
     }
@@ -502,6 +506,34 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// `_compile_info`: if a pattern starts with a class, a search skips to a character of it.
+    /// CPython 3.15 reads that class with the flags of the whole pattern, not with those of the
+    /// group it is in, so `(?a:\W)` is not found in "λ" (docs/findings.md).
+    fn check_search_filter(&mut self, n: &Node) {
+        match &n.kind {
+            NodeKind::Concat(xs) => {
+                if let Some(first) = xs.first() {
+                    self.check_search_filter(first);
+                }
+            }
+            NodeKind::Alt(xs) => xs.iter().for_each(|x| self.check_search_filter(x)),
+            NodeKind::Group(g) if !g.atomic => self.check_search_filter(&g.sub),
+            NodeKind::Class(set) if !set.is_subset(&CharSet::range('\0', '\x7F')) => {
+                let scoped = self.categories.iter().any(|&(at, ascii)| {
+                    n.span.start < at && at <= n.span.end && ascii != self.flags.ascii
+                });
+                if scoped {
+                    self.deferred.get_or_insert(Error::unsupported(
+                        n.span,
+                        "a search of CPython reads a class at the start of a pattern without the \
+                         flags of its group",
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn fold(&self, set: CharSet) -> CharSet {
         if !self.flags.i {
             set
@@ -512,8 +544,9 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn category(&self, c: char) -> Option<CharSet> {
+    fn category(&mut self, c: char) -> Option<CharSet> {
         let ascii = self.flags.ascii;
+        self.categories.push((self.pos, ascii));
         let base = match c.to_ascii_lowercase() {
             'd' if ascii => unicode::posix_class("digit")?,
             'w' if ascii => unicode::posix_class("word")?,
@@ -1164,6 +1197,31 @@ mod tests {
         match parse(p) {
             Err(e) if e.kind == ErrorKind::Syntax => {}
             other => panic!("{p:?} should be a syntax error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn classes_that_a_search_misreads_are_unsupported() {
+        let unsupported = |p: &str| matches!(parse(p), Err(e) if e.kind == ErrorKind::Unsupported);
+        for p in [
+            r"(?a:\W)",
+            r"((?a:[^\d])x)",
+            r"(?a:\S|b)",
+            r"(?a)(?u:\w)",
+            r"(?i)(?a:\W\W)",
+        ] {
+            assert!(unsupported(p), "{p}");
+        }
+        for p in [
+            r"(?a)\W",
+            r"(?a:\w)",
+            r"x(?a:\W)",
+            r"(?a:\W)+",
+            r"\b(?a:\W)",
+            r"(?>(?a:\W))",
+            r"\W(?a:b)",
+        ] {
+            assert!(!unsupported(p), "{p}");
         }
     }
 

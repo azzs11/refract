@@ -44,6 +44,11 @@ Sources: `Lib/re/_parser.py` and `Lib/re/_compiler.py` (CPython 3.15), the `re` 
   quantifier braces.
 - Look-behind must be fixed width (checked at compile time).
 
+## Not analysed
+
+`\N{NAME}`, and a class such as `\W` at the start of a pattern inside `(?a:...)`: `re.search` reads it without the
+`a` and misses matches that `re.match` finds ([findings](../../docs/findings.md)).
+
 ## Analysis domain
 
 Haystacks are strings of Unicode scalar values. Python `str` can also hold lone surrogates; a
