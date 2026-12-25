@@ -26,6 +26,16 @@ for (const path of PAGES) {
 }
 
 for (const path of PAGES) {
+  test(`/${path}: does not wait for the recorded answers`, async ({ request }) => {
+    const html = await (await request.get(`./${path}`)).text();
+    const scripts = [...new Set(html.match(/_app\/immutable\/[\w./-]+\.js/g))];
+    expect(scripts.length).toBeGreaterThan(5);
+    // What an answer of Python looks like, and the computer of the curves.
+    expect(scripts.filter((url) => /re\.fullmatch\(|, in Docker/.test(readFileSync(`dist/${url}`, "utf8")))).toEqual([]);
+  });
+}
+
+for (const path of PAGES) {
   test(`/${path}: nothing jumps when the fonts arrive late`, async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 823 });
     await page.route(/\.woff2$/, async (route) => {
