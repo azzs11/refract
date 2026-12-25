@@ -18,8 +18,9 @@ def handle(req):
     except (re.error, OverflowError, RecursionError, ValueError) as e:
         return {"id": req["id"], "ok": False, "error": str(e)}
     op = req.get("op", "full")
+    name = {"full": "fullmatch", "search": "search", "start": "match"}[req.get("mode", "full")]
     if op == "time":
-        run = rx.fullmatch if req.get("mode", "full") == "full" else rx.search
+        run = getattr(rx, name)
         times = []
         for s in req.get("inputs", []):
             t0 = time.perf_counter_ns()
@@ -27,7 +28,6 @@ def handle(req):
             times.append(time.perf_counter_ns() - t0)
         return {"id": req["id"], "ok": True, "times": times}
     if op == "match":
-        name = {"full": "fullmatch", "search": "search", "start": "match"}[req.get("mode", "full")]
         return {"id": req["id"], "ok": True, "matches": [match(rx, name, s) for s in req.get("inputs", [])]}
     if op == "compile":
         return {"id": req["id"], "ok": True, "results": []}

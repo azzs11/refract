@@ -4,8 +4,11 @@
 
 #![forbid(unsafe_code)]
 
+use refract_core::curve::{self, Measured};
 use refract_core::equiv::{CrossCheck, Side, Verdict, compare, cross_check_equivalence, escape};
 use refract_core::lens::{self, EdgeKind, Graph};
+use refract_core::redos::{self, Growth};
+use refract_core::rewrite;
 use refract_core::{Budget, Error, Flavor, Op, Regex, parse as parse_pattern};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -312,24 +315,123 @@ pub fn lens_product(
     })
 }
 
-/// Static ReDoS prediction (timing needs the engines; the page times JavaScript itself).
+fn growth_json(g: Growth) -> Value {
+    match g {
+        Growth::Linear => json!({"class": "linear"}),
+        Growth::Polynomial(degree) => json!({"class": "polynomial", "degree": degree}),
+        Growth::Exponential => json!({"class": "exponential"}),
+    }
+}
+
+/// Predicts how the time of one match grows: `{ok, growth: {class, degree?}, ambiguity, reason,
+/// automaton, unambiguous, span, attack: {prefix, pumps, suffix} | null}`. `ambiguity` is the
+/// growth a backtracking matcher would have; `growth` is this engine's. `automaton` says why an
+/// engine that never backtracks is linear.
 #[wasm_bindgen]
 pub fn redos(flavor_name: &str, pattern: &str, op_name: &str) -> String {
-    let (f, o) = match (flavor(flavor_name), op(op_name)) {
-        (Ok(f), Ok(o)) => (f, o),
-        (Err(e), _) | (_, Err(e)) => return out(json!({"ok": false, "error": {"message": e}})),
-    };
-    let budget = budget();
-    let p = parse_pattern(f, pattern).and_then(|re| refract_core::redos::analyse(&re, o, &budget));
-    out(match p {
-        Err(e) => json!({"ok": false, "error": error_json(&e, pattern)}),
-        Ok(p) => json!({
-            "ok": true,
-            "growth": p.growth.name(),
+    answer(|| {
+        let (re, op) = prepared(flavor_name, pattern, op_name)?;
+        let p = redos::analyse(&re, op, &budget()).map_err(|e| error_json(&e, pattern))?;
+        let automaton = redos::never_backtracks(re.flavor);
+        let growth = automaton.map_or(p.growth, |_| Growth::Linear);
+        Ok(json!({
+            "growth": growth_json(growth),
+            "ambiguity": growth_json(p.growth),
             "reason": p.reason,
+            "automaton": automaton,
+            "unambiguous": p.unambiguous,
             "span": p.span.map(|s| [s.start, s.end]),
             "attack": p.attack.map(|a| json!({"prefix": a.prefix, "pumps": a.pumps, "suffix": a.suffix})),
-        }),
+        }))
+    })
+}
+
+/// A rewrite that is linear for this operation, proved to match the same strings (ADR-0020):
+/// `{ok, rewrite: {pattern, steps} | null, why}`. `why` says why there is none.
+#[wasm_bindgen]
+pub fn make_safe(flavor_name: &str, pattern: &str, op_name: &str) -> String {
+    answer(|| {
+        // A match at the start is tried once, like a full match: nothing is retried.
+        let op_name = if op_name == "start" { "full" } else { op_name };
+        let (re, op) = prepared(flavor_name, pattern, op_name)?;
+        let found = rewrite::make_safe(&re, op, &budget()).map_err(|e| error_json(&e, pattern))?;
+        Ok(match found {
+            Ok(r) => json!({"rewrite": {"pattern": r.pattern, "steps": r.steps}, "why": null}),
+            Err(why) => json!({"rewrite": null, "why": why.reason()}),
+        })
+    })
+}
+
+/// How often to repeat the pumps of an attack: `{ok, ns: [2, 4, …], stop}`. A run of more than
+/// `stop` seconds is the last one. `additive`: "true" for an
+/// attack that is expected to explode.
+#[wasm_bindgen]
+pub fn curve_plan(attack: &str, additive: &str, max_len: &str) -> String {
+    answer(|| {
+        let bad = |what: &str| json!({"kind": "request", "message": what});
+        let v: Value = serde_json::from_str(attack).map_err(|e| bad(&e.to_string()))?;
+        let text = |x: &Value| x.as_str().map(String::from);
+        let pumps = v["pumps"]
+            .as_array()
+            .map(|p| p.iter().filter_map(text).collect());
+        let attack = redos::Attack {
+            prefix: text(&v["prefix"]).ok_or_else(|| bad("an attack needs a prefix"))?,
+            pumps: pumps.ok_or_else(|| bad("an attack needs pumps"))?,
+            suffix: text(&v["suffix"]).ok_or_else(|| bad("an attack needs a suffix"))?,
+            leads: Vec::new(),
+        };
+        let max = max_len
+            .parse()
+            .map_err(|_| bad("the longest input must be a number"))?;
+        Ok(json!({"ns": curve::schedule(&attack, additive == "true", max), "stop": curve::STOP}))
+    })
+}
+
+/// What a measured curve shows, next to the prediction (`class`, `degree`):
+/// `{ok, measured: {class, rate}, confirms, slower}`. `rate` is the exponent of a polynomial and the
+/// factor per pump of an exponential, or null. `points`: `[{n, len, secs, timedOut}]`.
+#[wasm_bindgen]
+pub fn curve_class(points: &str, additive: &str, predicted: &str) -> String {
+    answer(|| {
+        let bad = |what: &str| json!({"kind": "request", "message": what});
+        let read = |s: &str| serde_json::from_str::<Value>(s).map_err(|e| bad(&e.to_string()));
+        let point = |p: &Value| {
+            Some(curve::Point {
+                n: p["n"].as_u64()? as usize,
+                len: p["len"].as_u64()? as usize,
+                secs: p["secs"].as_f64()?,
+                timed_out: p["timedOut"].as_bool()?,
+            })
+        };
+        let points: Option<Vec<curve::Point>> = read(points)?
+            .as_array()
+            .and_then(|ps| ps.iter().map(point).collect());
+        let points = points.ok_or_else(|| bad("points are {n, len, secs, timedOut}"))?;
+        let predicted = read(predicted)?;
+        let growth = match (predicted["class"].as_str(), predicted["degree"].as_u64()) {
+            (Some("linear"), _) => Growth::Linear,
+            (Some("polynomial"), Some(d)) => Growth::Polynomial(d as u32),
+            (Some("exponential"), _) => Growth::Exponential,
+            _ => {
+                return Err(bad(
+                    "a prediction is linear, polynomial with a degree, or exponential",
+                ));
+            }
+        };
+        let m = curve::classify(&points, additive == "true");
+        let (class, rate) = match m {
+            Measured::Linear => ("linear", None),
+            Measured::Polynomial(k) => ("polynomial", Some(k)),
+            Measured::Exponential(b) => ("exponential", Some(b)),
+        };
+        // NaN: too few runs finished.
+        let rate = rate.filter(|r| r.is_finite());
+        let confirms = m.same_class(growth);
+        Ok(json!({
+            "measured": {"class": class, "rate": rate},
+            "confirms": confirms,
+            "slower": !confirms && m.severity() > Measured::severity_of(growth),
+        }))
     })
 }
 
@@ -500,7 +602,54 @@ mod tests {
     #[test]
     fn redos_is_predicted() {
         let r = j(redos("python", "^(a+)+$", "full"));
-        assert_eq!(r["growth"], "exponential");
+        assert_eq!(r["growth"], json!({"class": "exponential"}), "{r}");
+        assert_eq!(r["automaton"], json!(null), "{r}");
+        let r = j(redos("python", r"\s+$", "search"));
+        assert_eq!(r["growth"], json!({"class": "polynomial", "degree": 2}));
+        let r = j(redos("go", "^(a+)+$", "start"));
+        assert_eq!(r["growth"], json!({"class": "linear"}), "{r}");
+        assert!(r["automaton"].is_string(), "{r}");
+    }
+
+    #[test]
+    fn rewrites_come_with_their_steps() {
+        let r = j(make_safe("js", "/^(a+)+$/", "full"));
+        assert_eq!(r["rewrite"]["pattern"], "/^(a+)$/", "{r}");
+        assert_eq!(r["rewrite"]["steps"].as_array().unwrap().len(), 1);
+        let r = j(make_safe("python", r"^(a+)+\1$", "full"));
+        assert_eq!(r["rewrite"], json!(null), "{r}");
+        assert!(r["why"].is_string(), "{r}");
+    }
+
+    #[test]
+    fn a_curve_is_planned_and_judged() {
+        let attack = r#"{"prefix":"","pumps":["a"],"suffix":"!"}"#;
+        let plan = j(curve_plan(attack, "false", "1000"));
+        let ns = plan["ns"].as_array().unwrap();
+        assert!(
+            ns.len() > 3 && ns.iter().all(|n| n.as_u64().unwrap() < 1000),
+            "{plan}"
+        );
+        let points: Vec<_> = (0..8)
+            .map(|k| 100_u32 << k)
+            .map(|n| json!({"n": n, "len": n, "secs": f64::from(n).powi(2) * 1e-8, "timedOut": false}))
+            .collect();
+        let judge =
+            |predicted: &str| j(curve_class(&json!(points).to_string(), "false", predicted));
+        let r = judge(r#"{"class":"polynomial","degree":2}"#);
+        assert_eq!(r["measured"]["class"], "polynomial", "{r}");
+        assert_eq!(
+            (&r["confirms"], &r["slower"]),
+            (&json!(true), &json!(false))
+        );
+        let r = judge(r#"{"class":"linear"}"#);
+        assert_eq!(
+            (&r["confirms"], &r["slower"]),
+            (&json!(false), &json!(true))
+        );
+        // Calls from a page: nonsense is answered, not a panic.
+        assert_eq!(j(curve_plan("{", "false", "9"))["ok"], false);
+        assert_eq!(j(curve_class("[1]", "false", "7"))["ok"], false);
     }
 
     #[test]
