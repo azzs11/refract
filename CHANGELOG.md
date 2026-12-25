@@ -42,6 +42,8 @@ All notable changes to this project are documented here. The format follows
 - `refract translate` printed patterns that the target rejects, and said so ("PRINTER BUG"), for a
   group name that the target does not allow (`(?P<year_no>…)` to Java), two groups with one name, and
   a Java reference to a later group to Python. It now names what the target lacks.
+- The ReDoS analysis did not look at the time limit while it searched for two paths, and could take
+  over 1 GB for a short pattern with many nested quantifiers.
 - The note on *Proved, one construction* no longer says that `^` is the reason.
 
 ### Added — web app UI4 (the Lens)

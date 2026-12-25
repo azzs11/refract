@@ -550,6 +550,8 @@ fn word_between(
 // ------------------------------------------------------------------ analysis
 
 const MAX_PAIRS: usize = 1_000_000;
+/// Edges between the pairs take most of the memory (16 bytes each).
+const MAX_PAIR_EDGES: usize = 8_000_000;
 const MAX_TRIPLES: usize = 3_000_000;
 
 /// Predicts the worst-case backtracking growth of `re` under `op`.
@@ -934,9 +936,12 @@ fn eda(nfa: &Nfa, comp: &[usize], budget: &Budget) -> Result<Found> {
         })
     };
     intern((0, 0), &mut ids, &mut pairs, &mut edges, &mut q);
+    let mut edge_count = 0;
     while let Some(i) = q.pop_front() {
         let (x, y) = pairs[i];
         budget.check("ReDoS product pairs", pairs.len(), MAX_PAIRS)?;
+        budget.check("ReDoS product edges", edge_count, MAX_PAIR_EDGES)?;
+        budget.check_time()?;
         for &(x2, _) in &nfa.succ[x] {
             for &(y2, _) in &nfa.succ[y] {
                 // Unordered pairs suffice: (p,q) and (q,p) are symmetric.
@@ -951,6 +956,7 @@ fn eda(nfa: &Nfa, comp: &[usize], budget: &Budget) -> Result<Found> {
                 edges[i].push((j, c));
             }
         }
+        edge_count += edges[i].len();
     }
     let _ = n;
     let pc = sccs(pairs.len(), &|i| edges[i].iter().map(|e| e.0).collect());
@@ -1029,7 +1035,13 @@ fn eda(nfa: &Nfa, comp: &[usize], budget: &Budget) -> Result<Found> {
 }
 
 /// Does a word `w` exist with `p →w→ p`, `p →w→ q` and `q →w→ q`? Returns it.
-fn ida_word(nfa: &Nfa, p: usize, q: usize, visited: &mut usize) -> Result<Vec<String>> {
+fn ida_word(
+    nfa: &Nfa,
+    p: usize,
+    q: usize,
+    visited: &mut usize,
+    budget: &Budget,
+) -> Result<Vec<String>> {
     // Fast path: one character c with p →c→ p, p →c→ q, q →c→ q (self-loops; the usual case).
     // One word per shared minterm (up to 3): the most readable one may be the character that
     // always leads to a match.
@@ -1074,6 +1086,7 @@ fn ida_word(nfa: &Nfa, p: usize, q: usize, visited: &mut usize) -> Result<Vec<St
     let mut dq = VecDeque::from([start]);
     let mut found = false;
     while let Some(t @ (x, y, z)) = dq.pop_front() {
+        budget.check_time()?;
         for &(x2, _) in &nfa.succ[x] {
             for &(y2, _) in &nfa.succ[y] {
                 if !nfa.meet(&[x2, y2]) {
@@ -1158,7 +1171,7 @@ fn ida(
                 continue;
             }
             budget.check_time()?;
-            for w in ida_word(nfa, p, q, &mut visited)? {
+            for w in ida_word(nfa, p, q, &mut visited, budget)? {
                 link.entry(p).or_default().push((q, w));
             }
         }
@@ -1498,5 +1511,19 @@ mod tests {
                     .accepts(&s)
             );
         }
+    }
+
+    #[test]
+    fn the_pair_search_keeps_to_its_budget() {
+        // Every position follows every other here, so the edges outgrow the pairs by far.
+        let re = crate::parse(Flavor::Rust, r"eeeeee++++++++++++e\zeeeeeeeeFeeeemn").unwrap();
+        let mut budget = Budget::small();
+        budget.time_limit = Some(std::time::Duration::ZERO);
+        let e = analyse(&re, Op::Search, &budget.start()).unwrap_err();
+        assert_eq!(e.kind, crate::ErrorKind::Budget);
+        budget = Budget::small();
+        budget.time_limit = None;
+        let e = analyse(&re, Op::Search, &budget).unwrap_err();
+        assert!(e.message.contains("product edges"), "{}", e.message);
     }
 }
