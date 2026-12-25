@@ -28,6 +28,11 @@ below it are the "Semantics profile" tables of [flavours/](flavours).
 `make_safe`, `curve_plan`, `curve_class`. The examples have curves recorded on the pinned engines
 (`web/scripts/record-curves.mjs`); CI times them again and compares their class.
 
+Rust is on every page: [ADR-0021](../docs/adr/0021-rust-on-the-bench.md). `web/src/wasm/` holds a second
+WebAssembly file, `refract_rust_runner`, which answers the requests of
+[oracle/protocol.md](../oracle/protocol.md) with the real `regex` crate. It is fetched when a regex has no
+recording, or to time one.
+
 ## Goals
 
 - A first-time user finds a portability bug in under 60 s (plan §10): paste a regex, pick where it

@@ -1,6 +1,7 @@
 # Flavour: Rust `regex` (1.x, `regex-syntax` 0.8)
 
-Status: front-end implemented (P0). Oracle: in-process `regex` crate (ADR-0005).
+Status: front-end implemented (P0). Oracle: the `regex` crate, in the command line (ADR-0005) and as
+WebAssembly in the web app (ADR-0021).
 
 Sources:
 - `regex` crate syntax docs: <https://docs.rs/regex/latest/regex/#syntax>
