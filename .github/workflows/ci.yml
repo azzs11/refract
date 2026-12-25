@@ -146,3 +146,7 @@ jobs:
         run: |
           npm ci
           node scripts/record.mjs --check
+      - name: The recorded time curves still have their class
+        run: |
+          cargo build --release -p refract-cli
+          cd web && node scripts/record-curves.mjs --check
