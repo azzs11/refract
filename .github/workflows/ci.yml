@@ -77,6 +77,18 @@ jobs:
           npm run build
           npx playwright install --with-deps chromium
           PW_CHANNEL=chromium npx playwright test
+      - name: Lighthouse, at least 95 for performance and accessibility
+        working-directory: web
+        run: PW_CHANNEL=chromium npm run lighthouse
+      - name: Every story, with axe and against its screenshot
+        if: ${{ !cancelled() }}
+        working-directory: web
+        run: npm run test:stories
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-test-results
+          path: web/test-results
 
   self-check:
     name: refract check on this repository (the GitHub Action)

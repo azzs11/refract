@@ -127,13 +127,21 @@ real engines: **0 contradictions** with the model. The method and its limits are
 
 ## Web app, CI, editor, assistant
 
-- **Web** (`web/`, the "optics bench"): being rebuilt to the design spec (SvelteKit, light
-  theme with per-engine patterns, five evidence levels) one UI phase at a time. The Bench
+- **Web** (`web/`, the "optics bench"; SvelteKit, light theme with per-engine patterns,
+  five evidence levels). The Bench
   analyses any regex as you type. JavaScript runs on the browser's own engine and Python on CPython
   compiled to WebAssembly (Pyodide). Go and Java answer from recordings that CI replays, or are
   predicted by their models and marked *Not confirmed*. Each engine is compared with the baseline
-  over all strings (median 5 ms in WebAssembly; Lighthouse 95/100/100/100:
-  [bench/results/web.md](bench/results/web.md)). The other screens are not rebuilt yet. `cd web && npm ci && npm run dev`.
+  over all strings (median 12 ms in WebAssembly; Lighthouse 96/100/100/100:
+  [bench/results/web.md](bench/results/web.md)). The Lens draws the parse tree, the NFA, the DFA or the product
+  of two engines and walks a string through it. A guided tour runs on the Bench itself, and the Engines page
+  shows which constructs each pinned engine has, rejects, or reads differently, as the engines answered. `cd web && npm ci && npm run wasm && npm run dev`;
+  `npm run storybook` shows every component in every state. Ctrl or Command plus K has all commands, `?` the keys.
+
+  ![The Bench: Python and Java match ^\d+$ on "123" and a newline, JavaScript and Go do not. The witness drawer shows what each engine answered.](docs/images/bench.png)
+
+  ![The Lens: the product automaton of JavaScript and Python, with the path to a string on which they differ.](docs/images/lens.png)
+
 - **`refract check src/`** finds regex literals in Python, JS/TS, Go, Java and Rust files and
   reports patterns the engine rejects, predicted ReDoS, and (`--targets js,go`) meaning changes,
   each with the command that confirms it on the real engine. `--format github` annotates pull
@@ -181,10 +189,12 @@ real engines: **0 contradictions** with the model. The method and its limits are
 | Accepts exactly what each real engine accepts | 100,000 random patterns per engine (Python, JS with 10 flag sets, Go, Java), 0 disagreements, plus ~70–120 hand-probed edge cases each | `tests/{python,js,go,java}_oracle.rs` |
 | Predictions vs the real engines, full match and search, look-around included | 100,000 patterns × up to 16 haystacks per engine, 0 disagreements | same files, `tests/rust_oracle.rs` |
 | Rust parser vs `regex-syntax` | 1,000,000 random patterns, 0 disagreements | `tests/rust_differential.rs` |
-| Look-behind engine vs direct semantics | 100,000 random terms | `tests/lookbehind_engine.rs` |
+| Look-behind: both engines vs direct semantics and each other | 100,000 random terms | `tests/lookbehind_engine.rs` |
+| Java look-behinds vs the JDK | 50,000 random patterns, 0 disagreements | `tests/java_oracle.rs` |
+| Lens pictures vs the reference interpreter, every step | 20,000 random pattern pairs | `tests/lens_props.rs` |
 | Derivative vs Thompson, Hopcroft vs Brzozowski | 1,000,000 random terms, identical minimal DFAs | `tests/double_construction.rs` |
 | Witness valid, shortest (brute force ≤ 6), identical across engines | 100,000 random pairs | `tests/equiv_props.rs` |
-| Bugs the oracles caught (all fixed, kept as regressions) | 2 in the Rust parser (plus 1 slow path), 2 in the Python parser, 5 in the oracle runners, 4 in JS/Go/Java parsing and lowering, 1 in the reference interpreter (empty loop iterations keep their captures in CPython and the JDK) | test files, [docs/findings.md](docs/findings.md) |
+| Bugs the oracles caught (all fixed, kept as regressions) | 2 in the Rust parser (plus 1 slow path), 2 in the Python parser, 5 in the oracle runners, 9 in JS/Go/Java parsing, lowering and printing, 1 in the reference interpreter (empty loop iterations keep their captures in CPython and the JDK) | test files, [docs/findings.md](docs/findings.md) |
 | ReDoS prediction vs measured engines (65 patterns, search) | precision 100% on Python, V8 and the JDK; recall 97.6% / 97.6% / 97.0%; 110 verdicts confirmed super-linear by timing. recheck 4.5.0: 100% / 100% / 80.5% precision (it models one engine); regexploit 1.0.0: recall 48.8% / 48.8% / 60.6% | [bench/results/redos.md](bench/results/redos.md) |
 | Translations parse in the target and never change meaning | 50,000 random patterns × 5 source × 5 target flavours, 0 printer bugs, 0 differences (except V8's mid-surrogate search positions, which have no form elsewhere) | `tests/translation.rs` |
 | Verified translations on the real engines | 20,000 random Python↔JS patterns; every coverage string gets the model's answer on CPython and V8 | `tests/translation_engines.rs` |

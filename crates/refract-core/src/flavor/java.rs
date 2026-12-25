@@ -173,7 +173,7 @@ pub fn parse(pattern: &str) -> Result<Regex> {
         return Err(p.error("Unexpected internal error"));
     }
     let mut root = root;
-    study_lookbehinds(&mut root)?;
+    study_lookbehinds(&mut root, pattern)?;
     if let Some(e) = p.deferred {
         return Err(e);
     }
@@ -360,11 +360,72 @@ fn study_chain(chain: &[E], info: &mut Info) {
     }
 }
 
+/// Which start positions a look-behind tries, as lengths of its body.
+enum Window {
+    Lengths(u32, Option<u32>),
+    Empty,
+    /// It depends on where in the haystack the look-behind stands.
+    Moving,
+}
+
+/// Lengths beyond this are longer than any haystack Refract or a runner is given.
+const FAR: i64 = 1_000_000;
+
+/// `Behind.match` tries the starts from `i - rmin` down to `max(i - rmax, 0)` in 32-bit
+/// arithmetic. An unbounded greedy loop over one character adds `MAX_REPS` to `rmax`, so with
+/// anything before it `rmax` wraps to a negative number, and `i - rmax` wraps back: `(?<=xa*)`
+/// has no limit. `BehindS`, used when the pattern has supplementary characters from there on,
+/// counts `-rmax` characters instead, which comes out differently.
+fn window(info: Info, supplementary: bool) -> Window {
+    let min = info.min.max(0) as u32;
+    if info.max >= info.min {
+        let far = i64::from(info.max) >= FAR;
+        return Window::Lengths(min, (!far).then_some(info.max as u32));
+    }
+    if info.max >= 0 {
+        return Window::Empty;
+    }
+    if supplementary {
+        return match (info.max, min) {
+            // `-i32::MIN` is `i32::MIN`: no character is counted, only the empty body is tried.
+            (i32::MIN, 0) => Window::Lengths(0, Some(0)),
+            (i32::MIN, _) => Window::Empty,
+            _ => Window::Moving,
+        };
+    }
+    // `i - rmax` wraps from this position on; before it the first start lies behind `i`.
+    let wraps_from = i64::from(info.max) - i64::from(i32::MIN);
+    if wraps_from <= i64::from(min) {
+        Window::Lengths(min, None)
+    } else if wraps_from >= FAR {
+        Window::Empty
+    } else {
+        Window::Moving
+    }
+}
+
+/// Without a supplementary character in the pattern, a look-behind can start inside a surrogate
+/// pair, and it matters whether a class holds the second half. That is unknown for the few
+/// properties about surrogates or unassigned characters.
+fn surrogates_unknown(body: &Node, pattern: &str) -> bool {
+    let mut unknown = false;
+    body.walk(&mut |m| {
+        if let NodeKind::Class(s) = &m.kind {
+            unknown |= s.has_surrogates().is_none();
+        }
+    });
+    let text = pattern
+        .get(body.span.start..body.span.end)
+        .unwrap_or(pattern)
+        .to_ascii_lowercase();
+    unknown || (text.contains("\\p") && (text.contains("cs}") || text.contains("surrogate")))
+}
+
 /// Applies Java's compile-time look-behind check and records each look-behind's window.
-fn study_lookbehinds(n: &mut Node) -> Result<()> {
+fn study_lookbehinds(n: &mut Node, pattern: &str) -> Result<()> {
     match &mut n.kind {
         NodeKind::Look(l) => {
-            study_lookbehinds(&mut l.sub)?;
+            study_lookbehinds(&mut l.sub, pattern)?;
             if l.behind {
                 let mut chain = Vec::new();
                 flatten(&l.sub, &mut chain);
@@ -375,25 +436,36 @@ fn study_lookbehinds(n: &mut Node) -> Result<()> {
                         "Look-behind group does not have an obvious maximum length",
                     ));
                 }
-                if i.max < i.min {
-                    l.window_empty = true;
-                } else {
-                    let max = if i.max >= 1_000_000 {
-                        None
-                    } else {
-                        Some(i.max as u32)
-                    };
-                    l.window = Some((i.min.max(0) as u32, max));
+                // `findSupplementary(start, patternLength)`: to the end of the whole pattern.
+                let supplementary = pattern
+                    .get(n.span.start..)
+                    .is_some_and(|rest| rest.chars().any(|c| c > '\u{FFFF}'));
+                l.units = !supplementary;
+                if l.units && surrogates_unknown(&l.sub, pattern) {
+                    return Err(Error::unsupported(
+                        n.span,
+                        "a look-behind over a class that may hold surrogates is not analysed yet",
+                    ));
+                }
+                match window(i, supplementary) {
+                    Window::Lengths(min, max) => l.window = Some((min, max)),
+                    Window::Empty => l.window_empty = true,
+                    Window::Moving => {
+                        return Err(Error::unsupported(
+                            n.span,
+                            "a look-behind whose reach depends on the position (an int overflow in the JDK)",
+                        ));
+                    }
                 }
             }
         }
         NodeKind::Concat(xs) | NodeKind::Alt(xs) => {
             for x in xs {
-                study_lookbehinds(x)?;
+                study_lookbehinds(x, pattern)?;
             }
         }
-        NodeKind::Repeat(r) => study_lookbehinds(&mut r.sub)?,
-        NodeKind::Group(g) => study_lookbehinds(&mut g.sub)?,
+        NodeKind::Repeat(r) => study_lookbehinds(&mut r.sub, pattern)?,
+        NodeKind::Group(g) => study_lookbehinds(&mut g.sub, pattern)?,
         _ => {}
     }
     Ok(())
@@ -896,7 +968,7 @@ impl<'a> Parser<'a> {
                 }
                 0x2E => {
                     self.next();
-                    self.note_bmp(false); // DOT / ALL / UNIXDOT are CharPredicates
+                    // Not `newCharProperty`: a dot does not ask for the supplementary-aware search.
                     Node::new(NodeKind::Class(self.dot()), self.span_from(at))
                 }
                 0x7C | 0x29 => break,
@@ -1743,6 +1815,7 @@ impl<'a> Parser<'a> {
                     negated,
                     window: None,
                     window_empty: false,
+                    units: false,
                 }),
                 span,
             ),

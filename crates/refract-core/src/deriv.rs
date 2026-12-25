@@ -524,41 +524,40 @@ impl Store {
         Ok(d)
     }
 
-    /// Debug rendering of a term.
-    pub fn show(&self, id: Id) -> String {
-        match &self.terms[id as usize] {
-            T::Nothing => "∅".into(),
-            T::Eps => "ε".into(),
-            T::Set(m) => {
-                let set = m.iter().fold(crate::CharSet::empty(), |a, i| {
-                    a.union(self.alphabet.class(i))
-                });
-                set.to_string()
+    /// The term as an [`Re`], or `None` if it has more than `max_nodes` nodes: terms share
+    /// their parts, so one written out can be far larger than the store.
+    pub fn term(&self, id: Id, max_nodes: usize) -> Option<Re> {
+        let mut left = max_nodes;
+        self.term_within(id, &mut left)
+    }
+
+    fn term_within(&self, id: Id, left: &mut usize) -> Option<Re> {
+        *left = left.checked_sub(1)?;
+        let mut all = |xs: &[Id]| -> Option<Vec<Re>> {
+            xs.iter().map(|&x| self.term_within(x, left)).collect()
+        };
+        Some(match &self.terms[id as usize] {
+            T::Nothing => Re::Nothing,
+            T::Eps => Re::Eps,
+            T::Set(m) => Re::Set(self.alphabet.set(m)),
+            T::Concat(a, b) => {
+                let mut xs = all(&[*a, *b])?;
+                match xs.pop()? {
+                    Re::Concat(rest) => xs.extend(rest),
+                    last => xs.push(last),
+                }
+                Re::Concat(xs)
             }
-            T::Concat(a, b) => format!("{}{}", self.show(*a), self.show(*b)),
-            T::Alt(xs) => format!(
-                "({})",
-                xs.iter()
-                    .map(|&x| self.show(x))
-                    .collect::<Vec<_>>()
-                    .join("|")
-            ),
-            T::And(xs) => format!(
-                "({})",
-                xs.iter()
-                    .map(|&x| self.show(x))
-                    .collect::<Vec<_>>()
-                    .join("&")
-            ),
-            T::Not(x) => format!("~({})", self.show(*x)),
-            T::Loop(r, min, max) => format!(
-                "({}){{{min},{}}}",
-                self.show(*r),
-                max.map_or(String::new(), |m| m.to_string())
-            ),
-            T::Behind(i, negated) => format!("(?<{}#{i})", if *negated { "!" } else { "=" }),
-            T::Var(n) => format!("x{n}"),
-        }
+            T::Alt(xs) => Re::Alt(all(xs)?),
+            T::And(xs) => Re::And(all(xs)?),
+            T::Not(x) => Re::Not(Box::new(self.term_within(*x, left)?)),
+            T::Loop(r, min, max) => Re::Repeat(Box::new(self.term_within(*r, left)?), *min, *max),
+            T::Behind(i, negated) => Re::Behind {
+                sub: Box::new(self.behind_ids.iter().find(|(_, n)| *n == i)?.0.clone()),
+                negated: *negated,
+            },
+            T::Var(n) => Re::Var(*n),
+        })
     }
 }
 
