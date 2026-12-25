@@ -66,6 +66,12 @@ it("spans count what each language counts", () => {
   has("rust", "Some(6..7)");
 });
 
+it("a comment at the end of the regex does not swallow what is added after it", () => {
+  const s = normalize({ ...DEFAULT_STATE, flags: "x", regex: "a # note", operation: "full" });
+  const test = (f: Flavour) => testCase(s, f, "a", { matched: true, span: [0, 1] });
+  expect(test("rust")).toContain('"\\\\A(?:(?x)a # note\\n)\\\\z"');
+});
+
 it("issue text says what ran and what is only predicted", () => {
   const s = normalize(DEFAULT_STATE);
   const text = issueText(s, {

@@ -1,6 +1,6 @@
 // "Copy as test case": a test in the engine's own language that states what the engine did with
 // the witness, and "Copy as issue text". Pure text; testcase.test.ts runs what it can.
-import { patternFor } from "./core/patterns";
+import { flagsFor, patternFor } from "./core/patterns";
 import { engine } from "./engines";
 import type { BenchState } from "./state/schema";
 import type { EnginePane, Flavour, Witness } from "./types";
@@ -42,6 +42,8 @@ const UNITS: Record<Flavour, (s: string) => number> = {
 
 export function testCase(s: Pick<BenchState, "flavour" | "flags" | "regex" | "operation">, f: Flavour, text: string, outcome: EnginePane["outcome"]): string {
   const { text: pattern } = patternFor(s, f);
+  // With the x flag the regex may end in a comment, which only a line break ends.
+  const close = flagsFor(s, f).includes("x") ? "\n)" : ")";
   const input = quote(text, f);
   const units = (n: number) => UNITS[f]([...text].slice(0, n).join(""));
   const span = outcome.matched && outcome.span ? outcome.span.map(units) : null;
@@ -64,7 +66,7 @@ export function testCase(s: Pick<BenchState, "flavour" | "flags" | "regex" | "op
       return `package main\n\nimport (\n\t"regexp"\n\t"testing"\n)\n\nfunc TestWitness(t *testing.T) {\n\tm := regexp.MustCompile(${quote(source, f)}).FindStringIndex(${input})\n\tif ${check} {\n\t\tt.Fatalf("got %v", m)\n\t}\n}\n`;
     }
     case "rust": {
-      const source = { search: pattern, start: `\\A(?:${pattern})`, full: `\\A(?:${pattern})\\z` }[s.operation];
+      const source = { search: pattern, start: `\\A(?:${pattern}${close}`, full: `\\A(?:${pattern}${close}\\z` }[s.operation];
       const check = span ? `Some(${span[0]}..${span[1]})` : "None";
       return `#[test]\nfn witness() {\n    let re = regex::Regex::new(${quote(source, f)}).unwrap();\n    assert_eq!(re.find(${input}).map(|m| m.range()), ${check});\n}\n`;
     }
