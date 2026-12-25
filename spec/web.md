@@ -33,6 +33,10 @@ WebAssembly file, `refract_rust_runner`, which answers the requests of
 [oracle/protocol.md](../oracle/protocol.md) with the real `regex` crate. It is fetched when a regex has no
 recording, or to time one.
 
+PCRE2 is on every page too: [ADR-0023](../docs/adr/0023-pcre2-on-the-bench.md). It answers from recordings or
+from its model, like Go and Java; no part of it runs in the browser. A recorded curve that is linear where the model
+predicts growth is marked `optimised` in `curves.json`, and its example names the engine.
+
 ## Goals
 
 - A first-time user finds a portability bug in under 60 s (plan §10): paste a regex, pick where it
