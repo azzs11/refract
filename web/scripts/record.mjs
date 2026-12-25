@@ -4,7 +4,7 @@
 //   node scripts/record.mjs          record
 //   node scripts/record.mjs --check  replay the files and fail if an engine answers otherwise (CI)
 //
-// recordings.json: the examples of src/lib/cases.ts, the steps of src/lib/tours.ts and the regexes
+// recordings.json: the examples of src/lib/cases.ts, the steps of src/lib/tours and the regexes
 // of bench/web/corpus.json, for every operation, on their test strings and on a shortest string
 // that separates each pair of engines. support.json: every construct of spec/constructs.json in
 // every engine, V8 included.
@@ -69,7 +69,7 @@ async function plan() {
   const vite = await createServer({ server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true }, appType: "custom", logLevel: "error" });
   try {
     const { CASES, caseState } = await vite.ssrLoadModule("/src/lib/cases.ts");
-    const { TOURS } = await vite.ssrLoadModule("/src/lib/tours.ts");
+    const { TOURS } = await vite.ssrLoadModule("/src/lib/tours/index.ts");
     const { patternFor } = await vite.ssrLoadModule("/src/lib/core/patterns.ts");
     const core = await import("../src/wasm/refract_wasm.js");
     core.initSync({ module: readFileSync(new URL("../src/wasm/refract_wasm_bg.wasm", import.meta.url)) });

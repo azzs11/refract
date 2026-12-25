@@ -6,7 +6,7 @@
   import { sameState, type BenchState } from "$lib/state/schema";
   import type { BenchStore } from "$lib/state/store.svelte";
   import type { Tour } from "$lib/tours";
-  import Prose from "./Prose.svelte";
+  import TourText from "./TourText.svelte";
 
   let { tour, store, at = $bindable() }: { tour: Tour; store: BenchStore; at: number } = $props();
   const step = $derived(tour.steps[at]!);
@@ -42,7 +42,7 @@
 
 <section class="player" aria-label="Tour" bind:this={player}>
   <p class="count">Step {at + 1} of {tour.steps.length}</p>
-  <p class="text" aria-live="polite"><Prose text={step.text} /></p>
+  <div class="text" aria-live="polite"><TourText {tour} {at} /></div>
   <div class="buttons">
     <button type="button" class="try" onclick={() => show(tried ? step.state : step.tryIt.state)}>{tried ? "Put it back" : `Try it: ${step.tryIt.label}`}</button>
     <span class="move">
@@ -58,7 +58,7 @@
 
 <style>
   .player { position: sticky; top: var(--topbar-h); z-index: 4; display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-6); background: var(--surface); border-bottom: var(--line) solid var(--hairline); }
-  .player p { margin: 0; }
+  .player :global(p) { margin: 0; }
   .count { color: var(--ink-muted); font-size: var(--text-12); }
   .text { max-width: var(--text-max); min-height: calc(3 * 1.5 * var(--text-16)); font-family: var(--font-serif); font-size: var(--text-16); line-height: 1.5; }
   .text :global(code) { font-size: var(--text-14); }

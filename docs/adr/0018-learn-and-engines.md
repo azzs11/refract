@@ -8,10 +8,10 @@ where a mistake is easily made and hard to notice.
 
 **Decision.**
 
-1. *A tour is data* (`web/src/lib/tours.ts`): each step has its text, a state of the Bench, the part
-   to look at and a change to try. It also names the engines that match, and `tours.test.ts` holds
-   that against the recordings and V8. The design spec says MDX files; MDX is for React, and text in
-   a component could not be checked this way.
+1. *A tour is an MDX file* (`web/src/lib/tours/*.mdx`, compiled by mdsvex when the site is built). Its
+   body has the text of each step. Its front matter has the rest as data: a state of the Bench, the
+   part to look at, a change to try, and the engines that match. `tours.test.ts` holds that against
+   the recordings and V8.
 2. *A tour runs on the Bench*, which is a component now, not a picture of it. The step is in the
    address and the state in the hash, so a tour can be left, edited and shared like any page.
 3. *The table is asked, not written.* `spec/constructs.json` has a regex per construct, with strings

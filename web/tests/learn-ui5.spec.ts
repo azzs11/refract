@@ -3,7 +3,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { EVIDENCE } from "../src/lib/evidence";
-import { TOURS } from "../src/lib/tours";
 
 const player = (page: Page) => page.getByRole("region", { name: "Tour" });
 const sentence = (page: Page) => page.locator("p.summary");
@@ -28,10 +27,10 @@ test("the first tour, from the list to the end", async ({ page }) => {
   await button(page, "Put it back").click();
   await expect(sentence(page)).toContainText("Python and Java match; JavaScript and Go do not.");
 
-  for (const [i, step] of TOURS[0]!.steps.entries()) {
+  for (const [i, part] of ["tests", "lanes", "spectrum", "tests", "flags", "operation"].entries()) {
     await expect(player(page)).toContainText(`Step ${i + 1} of 6`);
     await expect(page.locator("[data-lit]")).toHaveCount(1);
-    await expect(page.locator("[data-lit]")).toHaveAttribute("data-part", step.part);
+    await expect(page.locator("[data-lit]")).toHaveAttribute("data-part", part);
     // Every engine has an answer of its own: nothing in a tour is a prediction.
     await expect(page.locator("li.lane.pending")).toHaveCount(0);
     await expect(page.locator("li.lane.not-confirmed")).toHaveCount(0);
