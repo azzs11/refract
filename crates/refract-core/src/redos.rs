@@ -123,7 +123,7 @@ enum S {
 }
 
 /// The set of a look-behind that `NotAfter` can stand for.
-fn not_after(l: &Look) -> Option<CharSet> {
+pub(crate) fn not_after(l: &Look) -> Option<CharSet> {
     if !(l.behind && l.negated) || l.window_empty {
         return None;
     }
@@ -719,7 +719,7 @@ pub fn analyse(re: &Regex, op: Op, budget: &Budget) -> Result<Prediction> {
     })
 }
 
-fn rank(g: Growth) -> u32 {
+pub(crate) fn rank(g: Growth) -> u32 {
     match g {
         Growth::Linear => 1,
         Growth::Polynomial(d) => d,
@@ -902,6 +902,13 @@ fn ambiguity_of(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<
         searching,
         candidates,
     })
+}
+
+/// The growth the ambiguity of `re` allows, whether or not an attack reaches it, and without what
+/// an engine remembers. `Linear` here means that no loop is ambiguous.
+pub(crate) fn ambiguity(re: &Regex, op: Op, budget: &Budget) -> Result<Growth> {
+    let found = ambiguity_of(re, op, budget, false)?;
+    Ok(found.candidates.first().map_or(Growth::Linear, |c| c.0))
 }
 
 fn analyse_with(re: &Regex, op: Op, budget: &Budget, java_memo: bool) -> Result<Prediction> {

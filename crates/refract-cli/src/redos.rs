@@ -8,6 +8,7 @@ use refract_core::curve::{Measured, Point, STOP, classify, schedule};
 use refract_core::equiv::escape;
 use refract_core::ir::{Node, NodeKind};
 use refract_core::redos::{Attack, Growth, Prediction, analyse, never_backtracks};
+use refract_core::rewrite::{NoRewrite, Rewrite, make_safe};
 use refract_core::{Budget, Flavor, Op, parse};
 use refract_oracle::Timing;
 use serde_json::json;
@@ -192,7 +193,13 @@ pub fn redos(
     as_json: bool,
 ) -> Result<ExitCode> {
     // The pattern must be valid where it was written.
-    parse(from, pattern).map_err(|e| anyhow!("{from} pattern:\n{}", e.render(pattern)))?;
+    let source =
+        parse(from, pattern).map_err(|e| anyhow!("{from} pattern:\n{}", e.render(pattern)))?;
+    let rewrite: Result<Rewrite, String> = match make_safe(&source, op, &Budget::default().start())
+    {
+        Ok(found) => found.map_err(|why: NoRewrite| why.reason().to_string()),
+        Err(e) => Err(e.message),
+    };
     let mut oracles = Oracles::default();
     let mut rows = Vec::new();
     for &t in targets {
@@ -351,6 +358,8 @@ pub fn redos(
             "operation": op.name(),
             "timeout_seconds": timeout.as_secs_f64(),
             "attack_given": given.as_ref().map(|a| json!({"prefix": a.prefix, "pumps": a.pumps, "suffix": a.suffix})),
+            "rewrite": rewrite.as_ref().ok().map(|r| json!({"pattern": r.pattern, "steps": r.steps})),
+            "no_rewrite": rewrite.as_ref().err(),
             "engines": engines,
         });
         println!("{}", serde_json::to_string_pretty(&out)?);
@@ -385,6 +394,19 @@ pub fn redos(
                     pumps.join(" + "),
                     quote(&at.suffix)
                 );
+            }
+            match &rewrite {
+                Ok(r) => {
+                    println!("rewrite    {}", r.pattern);
+                    println!(
+                        "           proved to match the same strings (full match, search, match at start); no ambiguous loop"
+                    );
+                    println!(
+                        "           what groups capture, and where a match in a longer text ends, may differ"
+                    );
+                }
+                Err(why) if a.growth != Growth::Linear => println!("rewrite    none: {why}"),
+                Err(_) => {}
             }
         }
         println!();

@@ -513,6 +513,7 @@ dependencies = [
  "refract-oracle",
  "regex",
  "regex-syntax",
+ "serde_json",
  "thiserror",
  "web-time",
 ]

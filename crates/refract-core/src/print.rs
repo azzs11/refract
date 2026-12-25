@@ -55,6 +55,20 @@ pub fn print(re: &Regex, target: Flavor) -> Result<String> {
     Ok(text)
 }
 
+/// Prints one character set for `target` (for JavaScript as with `u`).
+pub(crate) fn print_set(set: &CharSet, target: Flavor) -> String {
+    Printer {
+        t: target,
+        src: target,
+        groups: 0,
+        named: named_classes(target),
+        refs_always_set: true,
+        open: Default::default(),
+        begun: Default::default(),
+    }
+    .set(set)
+}
+
 /// The first name that two capture groups have.
 fn shared_name(re: &Regex) -> Option<&str> {
     let mut seen = std::collections::BTreeSet::new();

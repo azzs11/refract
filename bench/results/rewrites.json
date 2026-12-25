@@ -1,0 +1,1123 @@
+{
+ "operation": "search",
+ "engines": {
+  "python": "python 3.15.2",
+  "js": "node 14.6.202.34-node.40",
+  "java": "java 25.0.5.1"
+ },
+ "rows": [
+  {
+   "engine": "python",
+   "id": 1,
+   "pattern": "^(a+)+$",
+   "before": "exponential x3.87/pump",
+   "rewrite": "^(a+)$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 2,
+   "pattern": "^(a|a)*$",
+   "before": "exponential x3.84/pump",
+   "rewrite": "^(a)*$",
+   "steps": [
+    "alternatives that match the same text were merged"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 3,
+   "pattern": "^(a|aa)+$",
+   "before": "exponential x4.13/pump",
+   "rewrite": "^(a)+$",
+   "steps": [
+    "alternatives that match the same text were merged"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 4,
+   "pattern": "^(a*)*$",
+   "before": "exponential x1.97/pump",
+   "rewrite": "^(a*)$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 5,
+   "pattern": "(x+x+)+y",
+   "before": "exponential x5.10/pump",
+   "rewrite": "(?<!x)(x{2,})y",
+   "steps": [
+    "two loops in a row over the same characters became one",
+    "a loop directly inside a loop became one loop",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 6,
+   "pattern": "^(a+)*b",
+   "before": "exponential x3.81/pump",
+   "rewrite": "^(a+)?b",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 7,
+   "pattern": "^(\\d+)*$",
+   "before": "exponential x3.88/pump",
+   "rewrite": "^(\\d+)?$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 8,
+   "pattern": "(\\d+)*x",
+   "before": "exponential x3.96/pump",
+   "rewrite": "(?<!\\d)(\\d+)?x",
+   "steps": [
+    "a loop directly inside a loop became one loop",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 9,
+   "pattern": "^(a|a?)+$",
+   "before": "exponential x4.06/pump",
+   "rewrite": "^(a?)+$",
+   "steps": [
+    "alternatives that match the same text were merged"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 10,
+   "pattern": "^((a+)+)+$",
+   "before": "exponential x5.33/pump",
+   "rewrite": "^((a+))$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 11,
+   "pattern": "^(a+)+?$",
+   "before": "exponential x3.89/pump",
+   "rewrite": "^(a+)$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 12,
+   "pattern": "a*a*b",
+   "before": "polynomial ~n^2.9",
+   "rewrite": "(?<!a)a*b",
+   "steps": [
+    "two loops in a row over the same characters became one",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 13,
+   "pattern": "a*a*a*b",
+   "before": "polynomial ~n^3.7",
+   "rewrite": "(?<!a)a*b",
+   "steps": [
+    "two loops in a row over the same characters became one",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 14,
+   "pattern": "\\d+\\.\\d+",
+   "before": "polynomial ~n^1.9",
+   "rewrite": "(?<!\\d)\\d+\\.\\d+",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 15,
+   "pattern": "(.*a){12}",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 17,
+   "pattern": "^(a|b|ab)*c$",
+   "before": "exponential x2.00/pump",
+   "rewrite": "^(a|b)*c$",
+   "steps": [
+    "alternatives that match the same text were merged"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 18,
+   "pattern": "(a|ab)*c",
+   "before": "polynomial ~n^1.9",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 19,
+   "pattern": "^(?:a+)+b$",
+   "before": "exponential x4.27/pump",
+   "rewrite": "^(?:a+)b$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 20,
+   "pattern": "^(a+b?)+$",
+   "before": "exponential x3.54/pump",
+   "rewrite": "^(a+(?:ba+)*b?)$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 21,
+   "pattern": "^(\\w+\\s?)+$",
+   "before": "exponential x3.61/pump",
+   "rewrite": "^(\\w+(?:\\s\\w+)*\\s?)$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 22,
+   "pattern": "^([a-zA-Z0-9]+\\s?)*$",
+   "before": "exponential x3.99/pump",
+   "rewrite": "^([a-zA-Z0-9]+(?:\\s[a-zA-Z0-9]+)*\\s?)?$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 23,
+   "pattern": "^(([a-z])+.)+[A-Z]([a-z])+$",
+   "before": "exponential x4.20/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 24,
+   "pattern": "\\s*#?\\s*$",
+   "before": "polynomial ~n^2.9",
+   "rewrite": "(?<!\\s)\\s*(?:#\\s*)?$",
+   "steps": [
+    "the loop after an optional part now runs only when that part is there",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 25,
+   "pattern": "^\\s*(\\w+\\s*)+$",
+   "before": "exponential x3.40/pump",
+   "rewrite": "^\\s*(\\w+(?:\\s+\\w+)*\\s*)$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 26,
+   "pattern": "^([\\w.-]+)+@\\w+\\.com$",
+   "before": "exponential x4.03/pump",
+   "rewrite": "^([\\w.-]+)@\\w+\\.com$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 27,
+   "pattern": "^(.*?,){11}P",
+   "before": "exponential (timed out)",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 28,
+   "pattern": "(\\w+\\d+)+C",
+   "before": "exponential x2.00/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 29,
+   "pattern": "^(\\s*,\\s*)*$",
+   "before": "exponential x2.01/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 30,
+   "pattern": "^\\s+|\\s+$",
+   "before": "polynomial ~n^2.1",
+   "rewrite": "^\\s+|(?<!\\s)\\s+$",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 31,
+   "pattern": "\\s+$",
+   "before": "polynomial ~n^1.9",
+   "rewrite": "(?<!\\s)\\s+$",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 33,
+   "pattern": "^([a-zA-Z0-9_.\\-])+@(([a-zA-Z0-9\\-])+\\.)+([a-zA-Z0-9]{2,4})+$",
+   "before": "exponential x6.31/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 34,
+   "pattern": "^(https?://)?([\\da-z.-]+)\\.([a-z.]{2,6})([/\\w .-]*)*/?$",
+   "before": "exponential x1.94/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 35,
+   "pattern": "^((?:\\d+)?\\.?\\d+) *(ms|s|m|h|d)?$",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 36,
+   "pattern": "^\\s*(?:\\d+\\s*)+$",
+   "before": "exponential x3.71/pump",
+   "rewrite": "^\\s*(?:\\d+(?:\\s+\\d+)*\\s*)$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 37,
+   "pattern": "(\\r?\\n)+$",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 40,
+   "pattern": "<!--[\\s\\S]*?-->\\s*$",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 42,
+   "pattern": "^(\\w+:?)+\\w+$",
+   "before": "exponential x3.65/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "python",
+   "id": 43,
+   "pattern": "(=+)+$",
+   "before": "exponential x3.74/pump",
+   "rewrite": "(?<!=)(=+)$",
+   "steps": [
+    "a loop directly inside a loop became one loop",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 45,
+   "pattern": "[a-z]+\\d+[a-z]+\\d+X",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "(?<![a-z])[a-z]+\\d+[a-z]+\\d+X",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "python",
+   "id": 61,
+   "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 1,
+   "pattern": "/^(a+)+$/",
+   "before": "exponential x4.11/pump",
+   "rewrite": "/^(a+)$/",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 2,
+   "pattern": "/^(a|a)*$/",
+   "before": "exponential x3.92/pump",
+   "rewrite": "/^(a)*$/",
+   "steps": [
+    "alternatives that match the same text were merged"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 3,
+   "pattern": "/^(a|aa)+$/",
+   "before": "exponential x4.27/pump",
+   "rewrite": "/^(a)+$/",
+   "steps": [
+    "alternatives that match the same text were merged"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 4,
+   "pattern": "/^(a*)*$/",
+   "before": "exponential x2.02/pump",
+   "rewrite": "/^(a*)$/",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 5,
+   "pattern": "/(x+x+)+y/",
+   "before": "exponential x7.72/pump",
+   "rewrite": "/(?<!x)(x{2,})y/",
+   "steps": [
+    "two loops in a row over the same characters became one",
+    "a loop directly inside a loop became one loop",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 6,
+   "pattern": "/^(a+)*b/",
+   "before": "exponential x3.92/pump",
+   "rewrite": "/^(a+)?b/",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 7,
+   "pattern": "/^(\\d+)*$/",
+   "before": "exponential x3.69/pump",
+   "rewrite": "/^(\\d+)?$/",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 8,
+   "pattern": "/(\\d+)*x/",
+   "before": "exponential x4.23/pump",
+   "rewrite": "/(?<!\\d)(\\d+)?x/",
+   "steps": [
+    "a loop directly inside a loop became one loop",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 9,
+   "pattern": "/^(a|a?)+$/",
+   "before": "exponential x3.72/pump",
+   "rewrite": "/^(a?)+$/",
+   "steps": [
+    "alternatives that match the same text were merged"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 10,
+   "pattern": "/^((a+)+)+$/",
+   "before": "exponential x8.05/pump",
+   "rewrite": "/^((a+))$/",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 11,
+   "pattern": "/^(a+)+?$/",
+   "before": "exponential x3.92/pump",
+   "rewrite": "/^(a+)$/",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 12,
+   "pattern": "/a*a*b/",
+   "before": "polynomial ~n^2.8",
+   "rewrite": "/(?<!a)a*b/",
+   "steps": [
+    "two loops in a row over the same characters became one",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 13,
+   "pattern": "/a*a*a*b/",
+   "before": "polynomial ~n^3.8",
+   "rewrite": "/(?<!a)a*b/",
+   "steps": [
+    "two loops in a row over the same characters became one",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 14,
+   "pattern": "/\\d+\\.\\d+/",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "/(?<!\\d)\\d+\\.\\d+/",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 15,
+   "pattern": "/(.*a){12}/",
+   "before": "polynomial ~n^1.9",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 17,
+   "pattern": "/^(a|b|ab)*c$/",
+   "before": "exponential x2.01/pump",
+   "rewrite": "/^(a|b)*c$/",
+   "steps": [
+    "alternatives that match the same text were merged"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 18,
+   "pattern": "/(a|ab)*c/",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 19,
+   "pattern": "/^(?:a+)+b$/",
+   "before": "exponential x3.60/pump",
+   "rewrite": "/^(?:a+)b$/",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 20,
+   "pattern": "/^(a+b?)+$/",
+   "before": "exponential x3.61/pump",
+   "rewrite": "/^(a+(?:ba+)*b?)$/",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 21,
+   "pattern": "/^(\\w+\\s?)+$/",
+   "before": "exponential x3.94/pump",
+   "rewrite": "/^(\\w+(?:\\s\\w+)*\\s?)$/",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 22,
+   "pattern": "/^([a-zA-Z0-9]+\\s?)*$/",
+   "before": "exponential x3.67/pump",
+   "rewrite": "/^([a-zA-Z0-9]+(?:\\s[a-zA-Z0-9]+)*\\s?)?$/",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 23,
+   "pattern": "/^(([a-z])+.)+[A-Z]([a-z])+$/",
+   "before": "exponential x4.28/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 24,
+   "pattern": "/\\s*#?\\s*$/",
+   "before": "polynomial ~n^2.8",
+   "rewrite": "/(?<!\\s)\\s*(?:#\\s*)?$/",
+   "steps": [
+    "the loop after an optional part now runs only when that part is there",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 25,
+   "pattern": "/^\\s*(\\w+\\s*)+$/",
+   "before": "exponential x3.95/pump",
+   "rewrite": "/^\\s*(\\w+(?:\\s+\\w+)*\\s*)$/",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 26,
+   "pattern": "/^([\\w.-]+)+@\\w+\\.com$/",
+   "before": "exponential x3.94/pump",
+   "rewrite": "/^([\\w.-]+)@\\w+\\.com$/",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 27,
+   "pattern": "/^(.*?,){11}P/",
+   "before": "linear",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 28,
+   "pattern": "/(\\w+\\d+)+C/",
+   "before": "exponential x1.99/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 29,
+   "pattern": "/^(\\s*,\\s*)*$/",
+   "before": "exponential x1.98/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 30,
+   "pattern": "/^\\s+|\\s+$/",
+   "before": "polynomial ~n^1.8",
+   "rewrite": "/^\\s+|(?<!\\s)\\s+$/",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 31,
+   "pattern": "/\\s+$/",
+   "before": "polynomial ~n^1.9",
+   "rewrite": "/(?<!\\s)\\s+$/",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 33,
+   "pattern": "/^([a-zA-Z0-9_.\\-])+@(([a-zA-Z0-9\\-])+\\.)+([a-zA-Z0-9]{2,4})+$/",
+   "before": "exponential x5.98/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 34,
+   "pattern": "/^(https?://)?([\\da-z.-]+)\\.([a-z.]{2,6})([/\\w .-]*)*/?$/",
+   "before": "exponential x1.99/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 35,
+   "pattern": "/^((?:\\d+)?\\.?\\d+) *(ms|s|m|h|d)?$/",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 36,
+   "pattern": "/^\\s*(?:\\d+\\s*)+$/",
+   "before": "exponential x3.71/pump",
+   "rewrite": "/^\\s*(?:\\d+(?:\\s+\\d+)*\\s*)$/",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 37,
+   "pattern": "/(\\r?\\n)+$/",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 40,
+   "pattern": "/<!--[\\s\\S]*?-->\\s*$/",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 42,
+   "pattern": "/^(\\w+:?)+\\w+$/",
+   "before": "exponential x4.07/pump",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "js",
+   "id": 43,
+   "pattern": "/(=+)+$/",
+   "before": "exponential x3.83/pump",
+   "rewrite": "/(?<!=)(=+)$/",
+   "steps": [
+    "a loop directly inside a loop became one loop",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 45,
+   "pattern": "/[a-z]+\\d+[a-z]+\\d+X/",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "/(?<![a-z])[a-z]+\\d+[a-z]+\\d+X/",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "js",
+   "id": 61,
+   "pattern": "/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/",
+   "before": "polynomial ~n^1.8",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "java",
+   "id": 1,
+   "pattern": "^(a+)+$",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "^(a+)$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 4,
+   "pattern": "^(a*)*$",
+   "before": "polynomial ~n^1.9",
+   "rewrite": "^(a*)$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 5,
+   "pattern": "(x+x+)+y",
+   "before": "polynomial ~n^3.0",
+   "rewrite": "(?<!x)(x{2,})y",
+   "steps": [
+    "two loops in a row over the same characters became one",
+    "a loop directly inside a loop became one loop",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 6,
+   "pattern": "^(a+)*b",
+   "before": "polynomial ~n^1.9",
+   "rewrite": "^(a+)?b",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 7,
+   "pattern": "^(\\d+)*$",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "^(\\d+)?$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 8,
+   "pattern": "(\\d+)*x",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "(?<!\\d)(\\d+)?x",
+   "steps": [
+    "a loop directly inside a loop became one loop",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 10,
+   "pattern": "^((a+)+)+$",
+   "before": "exponential x3.90/pump",
+   "rewrite": "^((a+))$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 11,
+   "pattern": "^(a+)+?$",
+   "before": "exponential x3.99/pump",
+   "rewrite": "^(a+)$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 12,
+   "pattern": "a*a*b",
+   "before": "polynomial ~n^2.9",
+   "rewrite": "(?<!a)a*b",
+   "steps": [
+    "two loops in a row over the same characters became one",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 13,
+   "pattern": "a*a*a*b",
+   "before": "polynomial ~n^3.9",
+   "rewrite": "(?<!a)a*b",
+   "steps": [
+    "two loops in a row over the same characters became one",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 14,
+   "pattern": "\\d+\\.\\d+",
+   "before": "polynomial ~n^1.8",
+   "rewrite": "(?<!\\d)\\d+\\.\\d+",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 15,
+   "pattern": "(.*a){12}",
+   "before": "polynomial ~n^2.0",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "java",
+   "id": 19,
+   "pattern": "^(?:a+)+b$",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "^(?:a+)b$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 20,
+   "pattern": "^(a+b?)+$",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "^(a+(?:ba+)*b?)$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 21,
+   "pattern": "^(\\w+\\s?)+$",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "^(\\w+(?:\\s\\w+)*\\s?)$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 22,
+   "pattern": "^([a-zA-Z0-9]+\\s?)*$",
+   "before": "polynomial ~n^1.9",
+   "rewrite": "^([a-zA-Z0-9]+(?:\\s[a-zA-Z0-9]+)*\\s?)?$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 23,
+   "pattern": "^(([a-z])+.)+[A-Z]([a-z])+$",
+   "before": "polynomial ~n^1.9",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "java",
+   "id": 24,
+   "pattern": "\\s*#?\\s*$",
+   "before": "polynomial ~n^2.9",
+   "rewrite": "(?<!\\s)\\s*(?:#\\s*)?$",
+   "steps": [
+    "the loop after an optional part now runs only when that part is there",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 25,
+   "pattern": "^\\s*(\\w+\\s*)+$",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "^\\s*(\\w+(?:\\s+\\w+)*\\s*)$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 26,
+   "pattern": "^([\\w.-]+)+@\\w+\\.com$",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "^([\\w.-]+)@\\w+\\.com$",
+   "steps": [
+    "a loop directly inside a loop became one loop"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 27,
+   "pattern": "^(.*?,){11}P",
+   "before": "exponential (timed out)",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "java",
+   "id": 28,
+   "pattern": "(\\w+\\d+)+C",
+   "before": "polynomial ~n^2.9",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "java",
+   "id": 30,
+   "pattern": "^\\s+|\\s+$",
+   "before": "polynomial ~n^2.1",
+   "rewrite": "^\\s+|(?<!\\s)\\s+$",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 31,
+   "pattern": "\\s+$",
+   "before": "polynomial ~n^1.9",
+   "rewrite": "(?<!\\s)\\s+$",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 34,
+   "pattern": "^(https?://)?([\\da-z.-]+)\\.([a-z.]{2,6})([/\\w .-]*)*/?$",
+   "before": "polynomial ~n^1.9",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "java",
+   "id": 35,
+   "pattern": "^((?:\\d+)?\\.?\\d+) *(ms|s|m|h|d)?$",
+   "before": "polynomial ~n^1.9",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "java",
+   "id": 36,
+   "pattern": "^\\s*(?:\\d+\\s*)+$",
+   "before": "polynomial ~n^1.8",
+   "rewrite": "^\\s*(?:\\d+(?:\\s+\\d+)*\\s*)$",
+   "steps": [
+    "a loop whose separator could be left out now needs it between two rounds"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 40,
+   "pattern": "<!--[\\s\\S]*?-->\\s*$",
+   "before": "polynomial ~n^1.9",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "java",
+   "id": 42,
+   "pattern": "^(\\w+:?)+\\w+$",
+   "before": "polynomial ~n^2.8",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  },
+  {
+   "engine": "java",
+   "id": 43,
+   "pattern": "(=+)+$",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "(?<!=)(=+)$",
+   "steps": [
+    "a loop directly inside a loop became one loop",
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 45,
+   "pattern": "[a-z]+\\d+[a-z]+\\d+X",
+   "before": "polynomial ~n^2.0",
+   "rewrite": "(?<![a-z])[a-z]+\\d+[a-z]+\\d+X",
+   "steps": [
+    "a search no longer starts again inside the loop it has just read"
+   ],
+   "after": "linear"
+  },
+  {
+   "engine": "java",
+   "id": 61,
+   "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+   "before": "polynomial ~n^1.9",
+   "no_rewrite": "no rewrite was found that is both proved equal and unambiguous"
+  }
+ ]
+}

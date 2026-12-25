@@ -33,4 +33,9 @@ regexploit 1.0.0 imports `sre_constants`, which Python 3.13+ removed, so it runs
   single-engine models (the JDK memoises loops, see docs/findings.md). "No verdict" = the tool
   errored or answered unknown.
 
-Every number in docs comes from `bench/results/redos.md`.
+## Rewrites
+
+`python3 bench/redos/rewrites.py` takes the rewrite that `refract redos` offers for each pattern and
+engine, and times it on the attack that slows the original down. → `bench/results/rewrites.{json,md}`
+
+Every number in docs comes from `bench/results/redos.md` and `bench/results/rewrites.md`.

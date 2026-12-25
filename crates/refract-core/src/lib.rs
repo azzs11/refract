@@ -27,6 +27,7 @@ pub mod minimize;
 pub mod print;
 pub mod redos;
 pub mod regular;
+pub mod rewrite;
 pub mod tables;
 pub mod testgen;
 pub mod thompson;

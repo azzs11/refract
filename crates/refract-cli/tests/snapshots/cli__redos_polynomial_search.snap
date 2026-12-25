@@ -7,6 +7,9 @@ written    python
 operation  search
 ambiguity  polynomial O(n^2): 2 overlapping loops in sequence: each split of the pumped part is tried
 attack     "" + "  "×n + "a"
+rewrite    (?<!\s)\s+$
+           proved to match the same strings (full match, search, match at start); no ambiguous loop
+           what groups capture, and where a match in a longer text ends, may differ
 
 engine     predicted              measured                   status
 python     polynomial O(n^2)      -                          predicted (not measured)

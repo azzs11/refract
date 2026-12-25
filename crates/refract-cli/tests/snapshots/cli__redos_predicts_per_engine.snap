@@ -7,6 +7,9 @@ written    python
 operation  full-match
 ambiguity  exponential (at 2..4): two different paths read the same pumped input and meet again (overlapping alternatives in a loop)
 attack     "aa" + "aa"×n + "b"
+rewrite    ^(a+)$
+           proved to match the same strings (full match, search, match at start); no ambiguous loop
+           what groups capture, and where a match in a longer text ends, may differ
 
 engine     predicted              measured                   status
 python     exponential            -                          predicted (not measured)
