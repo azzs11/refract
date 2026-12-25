@@ -1,7 +1,7 @@
 // Loads CPython, then answers match requests with the runner that also made the recordings.
 import type { PyodideAPI } from "pyodide";
 import runner from "../../../../oracle/python/runner.py?raw";
-import type { PythonRequest, PythonTiming, RunnerReply, ToPage } from "./python";
+import type { MatchRequest, RunnerReply, TimingRequest, ToPage } from "./engine-worker";
 import { meanTime, type Timing } from "./stopwatch";
 
 const send = (m: ToPage) => self.postMessage(m);
@@ -24,7 +24,7 @@ async function load(base: string) {
 }
 
 /** The runner times the call to `re` alone. */
-function time({ pattern, operation, input }: PythonTiming): Timing {
+function time({ pattern, operation, input }: TimingRequest): Timing {
   try {
     const secs = meanTime((runs) => {
       const reply = JSON.parse(handle!(JSON.stringify({ id: 1, op: "time", mode: operation, pattern, inputs: Array(runs).fill(input) }))) as { ok: true; times: number[] } | { ok: false; error: string };
@@ -37,7 +37,7 @@ function time({ pattern, operation, input }: PythonTiming): Timing {
   }
 }
 
-self.onmessage = (e: MessageEvent<{ base: string } | PythonRequest | PythonTiming>) => {
+self.onmessage = (e: MessageEvent<{ base: string } | MatchRequest | TimingRequest>) => {
   if ("base" in e.data) {
     load(e.data.base).catch((error: unknown) => send({ failed: error instanceof Error ? error.message : String(error) }));
     return;

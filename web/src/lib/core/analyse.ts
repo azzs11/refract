@@ -1,6 +1,6 @@
 // One analysis of the Bench state. Every engine gets its model's prediction and, where it can
 // run, its own answer: JavaScript in this browser, the others from a recording, Python also
-// through Pyodide. Then each engine is compared with the baseline over every string, and a
+// after a download. Then each engine is compared with the baseline over every string, and a
 // string that separates two models is tried on the engines themselves. Results are emitted as
 // they arrive. What it needs is passed in, so the tests run without a browser.
 import { explain } from "../cases";
@@ -12,12 +12,13 @@ import type { Analysis, EngineResult, Evidence, Ran, Relation, TestOutcome } fro
 import type { Core } from "./api";
 import type { LiveReply, LiveRequest } from "./live";
 import { flagsFor, isFlavour, patternFor } from "./patterns";
-import type { Python } from "./python";
+import { isDownloaded, type Downloaded } from "./engines";
+import type { EngineWorker } from "./engine-worker";
 
 export interface Deps {
   core: Pick<Core, "predict" | "relate">;
   live: (r: LiveRequest, signal: AbortSignal) => Promise<LiveReply>;
-  python: Pick<Python, "run" | "loaded">;
+  downloaded: Record<Downloaded, Pick<EngineWorker, "run" | "loaded" | "loading">>;
   recorded: () => Promise<Pick<RecordedRuns, "find">>;
 }
 
@@ -82,7 +83,7 @@ export async function analyse(s: BenchState, deps: Deps, emit: (a: Analysis) => 
   };
 
   /** The engine's own answers on `tests`. */
-  const run = async (id: EngineId, tests: string[], waiting?: () => void): Promise<Run> => {
+  const run = async (id: EngineId, tests: string[], waiting?: (note: string) => void): Promise<Run> => {
     if (id === "js") {
       const reply = await deps.live({ regex: s.regex, flags: flagsFor(s, "js"), operation: s.operation, tests }, signal);
       return { ...reply, version: "This browser", evidence: LIVE };
@@ -96,9 +97,10 @@ export async function analyse(s: BenchState, deps: Deps, emit: (a: Analysis) => 
       if ("rejected" in found) return { status: "rejected", message: found.rejected, version: found.version, evidence };
       return { status: "done", tests: found.tests, version: found.version, evidence };
     }
-    if (id !== "python") return null;
-    if (!deps.python.loaded) waiting?.();
-    return { ...(await deps.python.run({ pattern, operation: s.operation, tests }, signal)), evidence: LIVE };
+    if (!isDownloaded(id)) return null;
+    const worker = deps.downloaded[id];
+    if (!worker.loaded) waiting?.(worker.loading);
+    return { ...(await worker.run({ pattern, operation: s.operation, tests }, signal)), evidence: LIVE };
   };
 
   /** Notes on engines that contradict their model: what the models say about other strings
@@ -112,7 +114,7 @@ export async function analyse(s: BenchState, deps: Deps, emit: (a: Analysis) => 
     if (id !== "js") setResult(model);
     const withNote = (note: string): EngineResult => (model.status === "unconfirmed" ? { ...model, note } : model);
     try {
-      const r = await run(id, s.tests, () => setResult(withNote("Loading CPython (about 6 MB, once)")));
+      const r = await run(id, s.tests, (note) => setResult(withNote(note)));
       if (r === null) return;
       const note = contradiction(r, model);
       if (note !== undefined) contradicted.set(id, note);
@@ -164,8 +166,8 @@ export async function analyse(s: BenchState, deps: Deps, emit: (a: Analysis) => 
 
   const settling = new Map(s.engines.map((id) => [id, settle(id)]));
   const others = s.engines.filter((id) => id !== base);
-  // Python may still be loading: the comparison does not wait for it, and is corrected below.
-  await Promise.all(s.engines.filter((id) => id !== "python").map((id) => settling.get(id)));
+  // These may still be loading: the comparison does not wait for them, and is corrected below.
+  await Promise.all(s.engines.filter((id) => !isDownloaded(id)).map((id) => settling.get(id)));
   if (base !== null) for (const id of others) if (!signal.aborted) await relate(id, base);
   update({ ms: Math.round(ms) });
   if (base === null) return;

@@ -3,7 +3,7 @@
 import { base } from "$app/paths";
 import { Core, type Attack, type CoreError, type Point, type Prediction } from "../core/api";
 import { flagsFor, patternFor, regexOf } from "../core/patterns";
-import { Python } from "../core/python";
+import { downloaded, isDownloaded } from "../core/engines";
 import { Stopwatch } from "../core/stopwatch";
 import { SHIPPED } from "../engines";
 import { recordedCurves } from "../recorded/curves";
@@ -50,7 +50,7 @@ export class Stress {
   #state: BenchState | null = null;
   #core = new Core();
   #stopwatch = new Stopwatch();
-  #python = new Python(() => new URL(`${base}/pyodide/`, location.href).href);
+  #downloaded = downloaded(() => new URL(`${base}/pyodide/`, location.href).href);
   #timer: ReturnType<typeof setTimeout> | undefined;
   #runs = new AbortController();
   #show = 0;
@@ -108,7 +108,7 @@ export class Stress {
     this.#runs.abort();
     // The regex that is running cannot be interrupted.
     this.#stopwatch.dispose();
-    this.#python.dispose();
+    Object.values(this.#downloaded).forEach((w) => w.dispose());
     this.measuring = false;
     this.rows = this.rows.map((r) => (r.running ? { ...r, running: null } : r));
   }
@@ -119,7 +119,7 @@ export class Stress {
     this.stop();
     this.#core.cancel();
     this.#stopwatch.dispose();
-    this.#python.dispose();
+    Object.values(this.#downloaded).forEach((w) => w.dispose());
   }
 
   #set(engine: Flavour, change: Partial<Row>) {
@@ -127,9 +127,9 @@ export class Stress {
   }
 
   #clock(engine: Flavour, s: BenchState, signal: AbortSignal): Time {
-    if (engine === "python") {
-      const { text: pattern } = patternFor(s, "python");
-      return (input) => this.#python.time({ pattern, operation: s.operation, input }, signal);
+    if (isDownloaded(engine)) {
+      const { text: pattern } = patternFor(s, engine);
+      return (input) => this.#downloaded[engine].time({ pattern, operation: s.operation, input }, signal);
     }
     const request = { regex: s.regex, flags: flagsFor(s, "js"), operation: s.operation };
     return async (input) => ({ timing: await this.#stopwatch.time({ ...request, input }, signal), version: "This browser" });

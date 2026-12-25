@@ -6,7 +6,7 @@ import type { Analysis } from "../types";
 import { analyse, type Deps } from "./analyse";
 import type { CorePattern, RelationReply, Reply } from "./api";
 import { runLive, type LiveReply } from "./live";
-import type { PythonReply } from "./python";
+import type { EngineReply } from "./engine-worker";
 import { RecordedRuns, type Recordings } from "../recorded";
 import { flagsFor, patternFor, regexRange } from "./patterns";
 
@@ -75,6 +75,15 @@ interface Fake {
 /** A core that answers from tables; `$` and `\n` behave as in the default example. */
 function deps(over: Fake = {}): Deps & { calls: string[] } {
   const calls: string[] = [];
+  const worker = (id: string, version: string, does?: (tests: string[]) => LiveReply) => ({
+    loaded: false,
+    loading: `Loading ${id}`,
+    run: async ({ tests }: { tests: string[] }): Promise<EngineReply> => {
+      calls.push(`${id} ${JSON.stringify(tests)}`);
+      if (!does) throw new Error("offline");
+      return { ...does(tests), version };
+    },
+  });
   return {
     calls,
     core: {
@@ -88,13 +97,8 @@ function deps(over: Fake = {}): Deps & { calls: string[] } {
       },
     },
     live: async (r) => over.live ?? runLive(r),
-    python: {
-      loaded: false,
-      run: async ({ tests }): Promise<PythonReply> => {
-        calls.push(`python ${JSON.stringify(tests)}`);
-        if (!over.python) throw new Error("offline");
-        return { ...over.python(tests), version: "CPython 3.14.2, in this browser" };
-      },
+    downloaded: {
+      python: worker("python", "CPython 3.14.2, in this browser", over.python),
     },
     recorded: async () => new RecordedRuns({ ...NOTHING, entries: over.recorded ?? [] }),
   };
@@ -165,7 +169,7 @@ describe("analyse", () => {
   it("runs Python where nothing was recorded, on the string that separates the models too", async () => {
     const d = deps({ python: (tests) => ({ status: "done", tests: tests.map(() => hit) }), relate: () => ({ ok: true, relation: "differs", witness: "0\n", a_matches: false }) });
     const seen = await finish(s0, d);
-    expect(seen.some((a) => a.results[1]!.status === "unconfirmed" && a.results[1]!.note?.startsWith("Loading CPython"))).toBe(true);
+    expect(seen.some((a) => a.results[1]!.status === "unconfirmed" && a.results[1]!.note === "Loading python")).toBe(true);
     expect(last(seen).results[1]).toMatchObject({ status: "done", version: "CPython 3.14.2, in this browser", evidence: { label: "Confirmed live" } });
     expect(last(seen).relations.python).toMatchObject({ shown: { engine: { outcome: hit } } });
     expect(d.calls.filter((c) => c.startsWith("python"))).toEqual(['python ["123\\n"]', 'python ["0\\n"]']);

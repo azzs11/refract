@@ -9,7 +9,7 @@ import { analyse, pending } from "./analyse";
 import { Core } from "./api";
 import { live } from "./live";
 import { patternFor, regexRange } from "./patterns";
-import { Python } from "./python";
+import { downloaded } from "./engines";
 
 const PARSE_DELAY_MS = 150;
 const ANALYSE_DELAY_MS = 400;
@@ -35,7 +35,7 @@ export class Session {
 
   #core = new Core();
   #parser = new Core();
-  #python = new Python(() => new URL(`${base}/pyodide/`, location.href).href);
+  #downloaded = downloaded(() => new URL(`${base}/pyodide/`, location.href).href);
   #last: BenchState | null = null;
   #run = new AbortController();
   #timers: { parse?: ReturnType<typeof setTimeout>; analyse?: ReturnType<typeof setTimeout> } = {};
@@ -63,7 +63,7 @@ export class Session {
 
   dispose() {
     this.#stop();
-    this.#python.dispose();
+    Object.values(this.#downloaded).forEach((w) => w.dispose());
   }
 
   #stop() {
@@ -82,7 +82,7 @@ export class Session {
     const emit = (a: Analysis) => {
       if (!signal.aborted) this.analysis = a;
     };
-    void analyse(s, { core: this.#core, live, python: this.#python, recorded: recordedRuns }, emit, signal);
+    void analyse(s, { core: this.#core, live, downloaded: this.#downloaded, recorded: recordedRuns }, emit, signal);
   }
 
   async #parse(s: BenchState) {
