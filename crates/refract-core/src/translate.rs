@@ -192,6 +192,18 @@ mod tests {
         ));
     }
 
+    /// `𐀀` ends in a surrogate, not in a letter, to a Java look-behind.
+    #[test]
+    fn look_behinds_by_units_stay_in_java() {
+        for to in [Flavor::Python, Flavor::JavaScript] {
+            let Outcome::Unsupported { construct, .. } = go(Flavor::Java, r"(?<=\p{L})", to) else {
+                panic!("{to}")
+            };
+            assert!(construct.contains("UTF-16 units"), "{construct}");
+            assert!(go(Flavor::Java, r"(?<=[a-z])x", to).verified(), "{to}");
+        }
+    }
+
     #[test]
     fn group_names_the_target_lacks_are_named() {
         for (from, pattern, to, what) in [

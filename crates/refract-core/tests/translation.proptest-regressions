@@ -10,3 +10,4 @@ cc d79e7d9cbecd8f220027b5d7e0e2dc0eae51a989943512597daf3bceffe9a338 # shrinks to
 cc 33368c471165ccf0c1304535076743bc6a3c24cef3c15d6eae674ad9d5612cc1 # shrinks to p = "\\B", from = 0
 cc 5db359aaa18e73926f2f548a674674b96f59f703451827a99c4091f7ef33e2c5 # shrinks to p = "(\\1)", from = 3
 cc 97a559c31c26859c048305b5511cde61ffd1b487c918c44e1e7e4ee9ced0bd4b # shrinks to p = "(?<=a*)", from = 0
+cc 6c99c4cc3e29ffc6995ce1a5cab1152a830e7d785cdd4ceb202630d7bc132783 # shrinks to p = "(?<=\\p{L})", from = 3

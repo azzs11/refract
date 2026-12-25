@@ -520,6 +520,9 @@ impl Printer {
             }
         }
         let mut body = self.node(&l.sub, Ctx::Top)?;
+        if self.t != Flavor::Java && l.units && splits_pairs(&l.sub) {
+            return Err(self.unsupported(n, "look-behind that steps back by UTF-16 units"));
+        }
         if self.t == Flavor::Java && l.behind && !l.units && splits_pairs(&l.sub) {
             body.push_str(WHOLE_CHARACTERS);
         }
