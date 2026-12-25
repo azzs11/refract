@@ -80,7 +80,7 @@
     <legend class="label">Operation</legend>
     <div class="segmented">
       {#each OPERATIONS as o (o.id)}
-        <label class:on={bench.operation === o.id}><input type="radio" name="operation" value={o.id} checked={bench.operation === o.id} onchange={() => dispatch({ type: "operation", value: o.id })} />{o.label}</label>
+        <label class:on={bench.operation === o.id}><input type="radio" name="operation" autocomplete="off" value={o.id} checked={bench.operation === o.id} onchange={() => dispatch({ type: "operation", value: o.id })} />{o.label}</label>
       {/each}
     </div>
   </fieldset>

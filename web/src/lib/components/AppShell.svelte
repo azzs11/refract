@@ -6,6 +6,7 @@
   import { base } from "$app/paths";
   import { page } from "$app/state";
   import { isTyping, registry, type Command } from "$lib/shell/commands.svelte";
+  import { hydrated } from "$lib/shell/early";
   import { PAGES } from "$lib/shell/pages";
   import ErrorBoundary from "./ErrorBoundary.svelte";
   import PatternDefs from "./PatternDefs.svelte";
@@ -45,6 +46,7 @@
   /** The state in the hash goes along, as with the links in the top bar. */
   const pages: Command[] = PAGES.map((p) => ({ id: `page:${p.route}`, group: "Go to", label: p.label, run: () => void goto(base + p.route + location.hash) }));
   const help: Command = { id: "shortcuts", group: "Help", label: "Keyboard shortcuts", key: "?", run: () => void show("sheet") };
+  onMount(hydrated);
   onMount(() => registry.add(() => ({ commands: [...pages, help], hints: [{ keys: ["Esc"], label: "Close what is open" }] })));
 
   function onkey(e: KeyboardEvent) {

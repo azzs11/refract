@@ -11,6 +11,7 @@
   import { isFlavour } from "$lib/core/patterns";
   import { OPERATIONS } from "$lib/operations";
   import { offer, type Command } from "$lib/shell/commands.svelte";
+  import { earlyChanges } from "$lib/shell/early";
   import { baselineOf } from "$lib/state/actions";
   import { LIMITS } from "$lib/state/schema";
   import type { BenchStore } from "$lib/state/store.svelte";
@@ -26,6 +27,12 @@
   onMount(() => () => session.dispose());
 
   const s = $derived(store.state);
+  let early = earlyChanges();
+  $effect(() => {
+    if (!store.connected) return;
+    untrack(() => early.forEach((a) => store.dispatch(a)));
+    early = [];
+  });
   $effect(() => {
     if (!store.connected) return;
     const now = $state.snapshot(store.state);

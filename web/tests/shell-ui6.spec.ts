@@ -1,9 +1,11 @@
-// UI6 acceptance: the command palette and the shortcut sheet.
+// UI6 acceptance: the command palette, the shortcut sheet, and a page that is used before its
+// script has arrived.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const palette = (page: Page) => page.getByRole("dialog", { name: "Commands" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });
+const summary = (page: Page) => page.locator("p.summary");
 const settled = (page: Page) => expect(page.locator(".timing")).toBeVisible();
 
 async function axe(page: Page) {
@@ -126,3 +128,21 @@ for (const width of [1440, 390, 320]) {
     await axe(page);
   });
 }
+
+test("what is chosen and typed before the script arrives counts", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("./", { waitUntil: "commit" });
+  await page.getByText("Full match", { exact: true }).click();
+  await page.locator("#regex").fill("a+");
+  release();
+  await settled(page);
+  await expect(page.locator("#regex")).toHaveValue("a+");
+  await expect(page.getByRole("radio", { name: "Full match" })).toBeChecked();
+  await expect(page).toHaveURL(/#s=1\./);
+  await expect(summary(page)).not.toContainText("Python and Java match; JavaScript and Go do not.");
+});
